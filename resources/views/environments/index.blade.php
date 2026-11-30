@@ -7,7 +7,8 @@
 
     <div class="card">
         <p class="muted small">
-            Read-only. Add an environment with <code>php artisan app:create-environment {name}</code>.
+            Read-only. Add an environment with <code>php artisan app:create-environment {name}</code>;
+            issue a new SDK key with <code>php artisan app:rotate-sdk-key {name}</code>.
             The SDK key is the bearer credential a client fetches with; the signing secret verifies the
             document it receives. They are separate on purpose: only the SDK key ever travels in a request.
         </p>
@@ -34,6 +35,12 @@
                                     <summary>Reveal</summary>
                                     <pre>{{ $environment->sdk_key }}</pre>
                                 </details>
+                                @if ($environment->previousSdkKeyIsActive())
+                                    <p class="small muted">
+                                        The previous key still works until
+                                        {{ $environment->previous_sdk_key_expires_at->toDayDateTimeString() }} UTC.
+                                    </p>
+                                @endif
                             </td>
                             <td>
                                 <details>
