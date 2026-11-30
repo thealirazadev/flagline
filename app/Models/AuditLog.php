@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use LogicException;
 
 /**
  * Immutable trail. Rows are inserted and never updated or deleted.
@@ -57,8 +58,15 @@ class AuditLog extends Model
      * Write one trail row. Callers run this inside the same transaction as the
      * mutation it describes, so config never changes without an audit row.
      *
+     * A change scoped to one environment must pass the ruleset version it is
+     * publishing there (the publisher hands it to the mutation), so the trail can
+     * be matched to what SDKs were served. Flag-level changes publish a version in
+     * every environment and record none.
+     *
      * @param  array<string, mixed>|null  $before
      * @param  array<string, mixed>|null  $after
+     *
+     * @throws LogicException when an environment is given without its ruleset version
      */
     public static function record(
         string $action,
@@ -68,6 +76,10 @@ class AuditLog extends Model
         ?Environment $environment = null,
         ?int $rulesetVersion = null,
     ): self {
+        if ($environment !== null && $rulesetVersion === null) {
+            throw new LogicException("The {$action} audit row for {$environment->name} needs the ruleset version it published.");
+        }
+
         $entry = self::create([
             'user_id' => Auth::id(),
             'flag_id' => $flag?->id,
