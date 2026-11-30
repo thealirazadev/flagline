@@ -38,7 +38,7 @@ class RuleController extends Controller
             ->where('environment_id', $environment->id)
             ->firstOrFail();
 
-        $rule = $this->publish($environment, $flag, function () use ($input, $state, $variantId, $rollout, $flag, $environment): Rule {
+        $rule = $this->publish($environment, $flag, function (array $versions) use ($input, $state, $variantId, $rollout, $flag, $environment): Rule {
             $rule = Rule::create([
                 'flag_environment_id' => $state->id,
                 'priority' => (int) $state->rules()->max('priority') + ($state->rules()->exists() ? 1 : 0),
@@ -48,7 +48,7 @@ class RuleController extends Controller
             ]);
             $rule->clauses()->createMany($input->clauseRows());
 
-            AuditLog::record('rule.created', null, $rule->load('clauses')->snapshot(), $flag, $environment);
+            AuditLog::record('rule.created', null, $rule->load('clauses')->snapshot(), $flag, $environment, $versions[$environment->id]);
 
             return $rule;
         });
@@ -80,7 +80,7 @@ class RuleController extends Controller
         $before = $model->snapshot();
         $shrinks = $input::shrinksRollout($model->serve_variant_id, $model->serve_rollout, $rollout);
 
-        $saved = $this->publish($environment, $flag, function () use ($input, $model, $variantId, $rollout, $before, $flag, $environment): Rule {
+        $saved = $this->publish($environment, $flag, function (array $versions) use ($input, $model, $variantId, $rollout, $before, $flag, $environment): Rule {
             $model->refresh()->update([
                 'description' => $input->validated('description'),
                 'serve_variant_id' => $variantId,
@@ -89,7 +89,7 @@ class RuleController extends Controller
             $model->clauses()->delete();
             $model->clauses()->createMany($input->clauseRows());
 
-            AuditLog::record('rule.updated', $before, $model->load('clauses')->snapshot(), $flag, $environment);
+            AuditLog::record('rule.updated', $before, $model->load('clauses')->snapshot(), $flag, $environment, $versions[$environment->id]);
 
             return $model;
         });
@@ -124,14 +124,14 @@ class RuleController extends Controller
         }
 
         $before = $model->snapshot();
-        $saved = $this->publish($environment, $flag, function () use ($model, $neighbour, $before, $flag, $environment): Rule {
+        $saved = $this->publish($environment, $flag, function (array $versions) use ($model, $neighbour, $before, $flag, $environment): Rule {
             // Park one row outside the range so the unique (env, priority) index never collides.
             [$from, $to] = [$model->refresh()->priority, $neighbour->refresh()->priority];
             $model->update(['priority' => Rule::where('flag_environment_id', $model->flag_environment_id)->max('priority') + 1]);
             $neighbour->update(['priority' => $from]);
             $model->update(['priority' => $to]);
 
-            AuditLog::record('rule.updated', $before, $model->snapshot(), $flag, $environment);
+            AuditLog::record('rule.updated', $before, $model->snapshot(), $flag, $environment, $versions[$environment->id]);
 
             return $model;
         });
@@ -155,7 +155,7 @@ class RuleController extends Controller
 
         $before = $model->snapshot();
 
-        $deleted = $this->publish($environment, $flag, function () use ($model, $before, $flag, $environment): bool {
+        $deleted = $this->publish($environment, $flag, function (array $versions) use ($model, $before, $flag, $environment): bool {
             // A query delete, not $model->delete(): after a rolled back attempt the model
             // already reads as deleted and Eloquent would skip the DELETE.
             Rule::whereKey($model->id)->delete();
@@ -166,7 +166,7 @@ class RuleController extends Controller
                 ->get()
                 ->each(fn (Rule $rest) => $rest->update(['priority' => $rest->priority - 1]));
 
-            AuditLog::record('rule.deleted', $before, null, $flag, $environment);
+            AuditLog::record('rule.deleted', $before, null, $flag, $environment, $versions[$environment->id]);
 
             return true;
         });

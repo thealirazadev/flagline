@@ -34,7 +34,7 @@ class FlagEnvironmentController extends Controller
         $shrinks = $request::shrinksRollout($state->fallthrough_variant_id, $state->fallthrough_rollout, $rollout);
 
         try {
-            $this->publisher->publish($environment, function () use ($request, $state, $before, $flag, $environment, $variantId, $rollout) {
+            $this->publisher->publish($environment, function (array $versions) use ($request, $state, $before, $flag, $environment, $variantId, $rollout) {
                 $state->refresh()->update([
                     'enabled' => $request->boolean('enabled'),
                     'off_variant_id' => $request->integer('off_variant_id'),
@@ -47,7 +47,8 @@ class FlagEnvironmentController extends Controller
                     $before,
                     $state->stateSnapshot(),
                     $flag,
-                    $environment
+                    $environment,
+                    $versions[$environment->id],
                 );
             });
         } catch (Throwable $e) {
@@ -109,7 +110,7 @@ class FlagEnvironmentController extends Controller
                     $state->stateSnapshot(),
                     $flag,
                     $environment,
-                    $versions[$environment->id] ?? null,
+                    $versions[$environment->id],
                 );
             });
         } catch (Throwable $e) {

@@ -327,7 +327,7 @@ Indexes: unique `(environment_id, version)`; the serve query is
 | action | string(50) | dotted key: `flag.created`, `flag.updated`, `flag.archived`, `flag.killed`, `flag.restored`, `rule.created`, `rule.updated`, `rule.deleted`, `environment.state_changed` |
 | before | json (text), nullable | snapshot before the change; null on create |
 | after | json (text), nullable | snapshot after; null on archive |
-| ruleset_version | unsigned int, nullable | the version this change published |
+| ruleset_version | unsigned int, nullable | the version this change published in `environment_id`; null for flag-level changes, which publish a new version in every environment |
 | created_at | datetime | immutable rows; no updated_at |
 
 Framework tables: `sessions`, `cache` (database drivers; no queue tables, nothing is queued).
