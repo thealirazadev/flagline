@@ -176,7 +176,7 @@ $client = new Client([
     'poll_seconds' => 30,
     'on_error' => fn (string $reason, string $detail) => $log->warning("flagline: $reason"),
 ]);
-$client->start();                       // first fetch + background polling
+$client->start();                       // first fetch (or a fresh cached copy)
 
 $context = ['key' => 'user-42', 'attributes' => ['plan' => 'pro', 'app_version' => '2.5.1']];
 
@@ -188,10 +188,13 @@ $detail = $client->variationDetail('checkout-redesign', $context, false);
 $client->stop();
 ```
 
-Long-running processes (Octane, queue workers) poll in the background; classic PHP-FPM
-request-scoped usage performs at most one conditional fetch per request when the cached
-document is older than `pollSeconds` (documented in the SDK README; bootstrap files are
-backlog).
+PHP has no background thread, so the PHP SDK polls when asked: long-running processes
+(Octane, queue workers) call `$client->poll()` from their loop, which fetches only once the
+jittered interval has elapsed. Classic PHP-FPM usage sets the `cache_path` option: `start()`
+reuses the cached document while it is younger than `poll_seconds` and otherwise performs one
+conditional fetch (a 304 in the steady state), so each request makes at most one request to the
+server. The cache file is re-verified against the signing secret when read. See
+`sdks/php/README.md`; bootstrap files remain backlog.
 
 ### TypeScript (`npm install flagline-node`)
 
@@ -225,8 +228,10 @@ client.stop();
 - Reasons, exhaustively: `not_ready`, `flag_not_found`, `killed`, `off`, `rule_match` (with
   rule index), `fallthrough`, `no_user_key`, `wrong_type`.
 - `variationDetail` returns value, reason, and the rule index when reason is `rule_match`.
-- Identical inputs produce identical outputs across both SDKs; enforced by
-  `sdks/test-vectors/` and the parity script.
+- Identical inputs produce identical outputs across both SDKs; enforced by running both
+  suites against `sdks/test-vectors/`.
+- Context attribute values are strings; any other type counts as a missing attribute, so the
+  SDKs cannot disagree over how a number or boolean stringifies.
 
 ---
 
@@ -257,8 +262,10 @@ client.stop();
 ]
 ```
 
-Documents inside vectors are complete schema-v1 documents (elided above). Expected values are
-the variant strings; boolean conversion is tested separately per SDK.
+Documents inside vectors are complete schema-v1 documents (elided above); `"document": null`
+means no ruleset has been fetched yet (reason `not_ready`). `expected_rule_index` is present
+exactly when `expected_reason` is `rule_match`. Expected values are the variant strings;
+boolean conversion is tested separately per SDK.
 
 ---
 

@@ -47,8 +47,19 @@ Feature:
 - Retention: `app:prune-rulesets` keeps the newest versions and still serves the latest, and
   leaves environments under the limit alone.
 
-The PHP and TypeScript SDKs, and the shared test vectors both will be checked against, are not in
-the repository yet, so there are no SDK suites.
+PHP SDK (`sdks/php`, its own Pest suite):
+- Shared vectors: every bucketing vector (hash and bucket via `hash('murmur3a')`) and every
+  evaluation vector (value, reason, rule index) in `sdks/test-vectors/`.
+- Evaluator edge cases: boolean conversion, `wrong_type`, out-of-range variant indexes, rollout
+  weights short of 10000, and malformed documents and contexts that must not throw.
+- Semver precedence (the semver 2.0.0 ordering example, huge numbers, rejected forms) and
+  signature verification over exact bytes.
+- Client with a fake transport: bearer auth, 304 revalidation, kill pickup, every failure kind
+  keeping the last good document with the right `on_error` reason, a throwing callback, the
+  jittered poll schedule, configuration errors, and the `cache_path` file (fresh reuse, 304
+  refresh, tamper detection, unreadable or unwritable paths).
+- `StreamTransport` against a real `php -S` fixture server: headers, error statuses, a 304 round
+  trip, redirects not followed, the timeout, and a refused connection.
 
 ## Exact commands
 
@@ -60,6 +71,9 @@ php artisan test tests/Feature/RulesetEndpointTest.php
 
 # What CI runs for tests (needs the pcov or xdebug extension for coverage)
 ./vendor/bin/pest --coverage --min=85
+
+# PHP SDK (independent package with its own dev dependencies)
+cd sdks/php && composer install && vendor/bin/pest
 ```
 
 First-time app setup:
@@ -81,6 +95,9 @@ php artisan app:create-user you@example.com
 1. `composer install --no-interaction --prefer-dist --no-progress`
 2. `vendor/bin/pint --test`
 3. `vendor/bin/pest --coverage --min=85` (fails below 85 percent coverage of `app/`)
+
+`.github/workflows/sdk-php.yml` runs the PHP SDK suite on PHP 8.1 to 8.4 when `sdks/php` or
+`sdks/test-vectors` change. Root Pint also covers `sdks/php`.
 
 ## Before merging
 
