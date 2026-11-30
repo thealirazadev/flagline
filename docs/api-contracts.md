@@ -301,4 +301,5 @@ one audit row; flag create/archive publishes for all environments.
 |---|---|
 | `php artisan app:create-user {email}` | Create the operator (prompts for password). |
 | `php artisan app:create-environment {name}` | Create an environment; prints the SDK key and signing secret once. |
+| `php artisan app:rotate-sdk-key {name} [--grace=60]` | Issue a new SDK key and print it once; the old key keeps working for `--grace` minutes (0 revokes it now, at most 10080). |
 | `php artisan app:prune-rulesets` | Keep the newest `FLAGLINE_RULESET_KEEP` versions per environment (scheduled daily). |
