@@ -36,6 +36,8 @@
             @csrf
             @method('PUT')
             <input type="hidden" name="form_id" value="state">
+            <input type="hidden" name="lock_version"
+                   value="{{ old('form_id') === 'state' ? old('lock_version') : $state->lock_version }}">
 
             <div class="field checkbox">
                 <input id="enabled" name="enabled" type="checkbox" value="1"
@@ -84,6 +86,8 @@
 
                 <form method="POST" action="{{ url("/rules/{$rule->id}") }}?env={{ urlencode($environment->name) }}">
                     @method('PUT')
+                    <input type="hidden" name="lock_version"
+                           value="{{ old('form_id') === 'rule-'.$rule->id ? old('lock_version') : $rule->lock_version }}">
                     @include('flags._rule_form', ['formId' => 'rule-'.$rule->id, 'readonly' => $flag->isArchived()])
                     @unless ($flag->isArchived())
                         <button type="submit" class="btn">Save rule</button>
@@ -136,6 +140,9 @@
         <form method="POST" action="{{ url("/flags/{$flag->key}") }}?env={{ urlencode($environment->name) }}">
             @csrf
             @method('PUT')
+            <input type="hidden" name="form_id" value="details">
+            <input type="hidden" name="lock_version"
+                   value="{{ old('form_id') === 'details' ? old('lock_version') : $flag->lock_version }}">
 
             <div class="field">
                 <label for="name">Name</label>

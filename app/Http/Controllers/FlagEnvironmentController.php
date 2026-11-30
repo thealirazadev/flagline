@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\StaleEditException;
 use App\Http\Requests\UpdateFlagEnvironmentRequest;
 use App\Models\AuditLog;
 use App\Models\Environment;
@@ -41,6 +42,7 @@ class FlagEnvironmentController extends Controller
                     'fallthrough_variant_id' => $variantId,
                     'fallthrough_rollout' => $rollout,
                 ]);
+                $state->claimLockVersion($request->lockVersion(), 'environment state');
 
                 AuditLog::record(
                     'environment.state_changed',
@@ -50,6 +52,8 @@ class FlagEnvironmentController extends Controller
                     $environment
                 );
             });
+        } catch (StaleEditException $e) {
+            throw $e;
         } catch (Throwable $e) {
             report($e);
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\StaleEditException;
 use App\Http\Requests\SaveRuleRequest;
 use App\Models\AuditLog;
 use App\Models\Environment;
@@ -86,6 +87,7 @@ class RuleController extends Controller
                 'serve_variant_id' => $variantId,
                 'serve_rollout' => $rollout,
             ]);
+            $model->claimLockVersion($input->lockVersion(), 'rule');
             $model->clauses()->delete();
             $model->clauses()->createMany($input->clauseRows());
 
@@ -201,6 +203,8 @@ class RuleController extends Controller
     {
         try {
             $result = $this->publisher->publish($environment, $mutation);
+        } catch (StaleEditException $e) {
+            throw $e;
         } catch (Throwable $e) {
             report($e);
 
