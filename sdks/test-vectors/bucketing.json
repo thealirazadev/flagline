@@ -1,0 +1,74 @@
+[
+    {
+        "flag_key": "checkout-redesign",
+        "user_key": "user-42",
+        "hash": 111560078,
+        "bucket": 78
+    },
+    {
+        "flag_key": "checkout-redesign",
+        "user_key": "user-43",
+        "hash": 2215518393,
+        "bucket": 8393
+    },
+    {
+        "flag_key": "new-pricing",
+        "user_key": "user-42",
+        "hash": 2161741713,
+        "bucket": 1713
+    },
+    {
+        "flag_key": "pricing-page-copy",
+        "user_key": "user-7",
+        "hash": 994012404,
+        "bucket": 2404
+    },
+    {
+        "flag_key": "pricing-page-copy",
+        "user_key": "alice",
+        "hash": 2245573420,
+        "bucket": 3420
+    },
+    {
+        "flag_key": "pricing-page-copy",
+        "user_key": "user-2",
+        "hash": 2773976563,
+        "bucket": 6563
+    },
+    {
+        "flag_key": "pricing-page-copy",
+        "user_key": "user-43",
+        "hash": 3603359830,
+        "bucket": 9830
+    },
+    {
+        "flag_key": "beta-rollout",
+        "user_key": "user-3",
+        "hash": 829044328,
+        "bucket": 4328
+    },
+    {
+        "flag_key": "beta-rollout",
+        "user_key": "user-2",
+        "hash": 2616505333,
+        "bucket": 5333
+    },
+    {
+        "flag_key": "a",
+        "user_key": "b",
+        "hash": 2722392131,
+        "bucket": 2131
+    },
+    {
+        "flag_key": "unicode",
+        "user_key": "ключ-ü",
+        "hash": 3491997722,
+        "bucket": 7722
+    },
+    {
+        "flag_key": "long-key",
+        "user_key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "hash": 907025724,
+        "bucket": 5724
+    }
+]
