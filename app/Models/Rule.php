@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasLockVersion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Rule extends Model
 {
+    use HasLockVersion;
+
     protected $fillable = [
         'flag_environment_id',
         'priority',
@@ -28,6 +31,7 @@ class Rule extends Model
         return [
             'priority' => 'integer',
             'serve_rollout' => 'array',
+            'lock_version' => 'integer',
         ];
     }
 

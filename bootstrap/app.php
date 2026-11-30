@@ -1,5 +1,6 @@
 <?php
 
+use App\Exceptions\StaleEditException;
 use App\Http\Middleware\AuthenticateSdkKey;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -20,6 +21,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias(['sdk.key' => AuthenticateSdkKey::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // A refused stale save is an expected outcome the operator is told about, not a fault.
+        $exceptions->dontReport(StaleEditException::class);
+
         // Every /api/* error uses the documented envelope; details are logged, never returned.
         $exceptions->render(function (Throwable $e, Request $request) {
             if (! $request->is('api/*')) {

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasLockVersion;
 use Database\Factories\FlagFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +13,8 @@ class Flag extends Model
 {
     /** @use HasFactory<FlagFactory> */
     use HasFactory;
+
+    use HasLockVersion;
 
     public const TYPE_BOOLEAN = 'boolean';
 
@@ -37,6 +40,7 @@ class Flag extends Model
     {
         return [
             'archived_at' => 'datetime',
+            'lock_version' => 'integer',
         ];
     }
 
