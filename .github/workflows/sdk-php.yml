@@ -1,0 +1,40 @@
+name: sdk-php
+
+on:
+  push:
+    branches: [main]
+    paths: ["sdks/php/**", "sdks/test-vectors/**", ".github/workflows/sdk-php.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["sdks/php/**", "sdks/test-vectors/**", ".github/workflows/sdk-php.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        php: ["8.2", "8.3", "8.4"]
+    defaults:
+      run:
+        working-directory: sdks/php
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Tests
+        run: vendor/bin/pest
