@@ -1,0 +1,3423 @@
+[
+    {
+        "name": "no document yet returns the default with not_ready",
+        "document": null,
+        "context": {
+            "key": "user-42",
+            "attributes": {}
+        },
+        "flag_key": "checkout-redesign",
+        "default": "fallback",
+        "expected_value": "fallback",
+        "expected_reason": "not_ready"
+    },
+    {
+        "name": "unknown flag key returns the default with flag_not_found",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "checkout-redesign": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "in",
+                                    "values": [
+                                        "pro",
+                                        "enterprise"
+                                    ]
+                                },
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gte",
+                                    "values": [
+                                        "2.4.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 2000
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 8000
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-42",
+            "attributes": {}
+        },
+        "flag_key": "no-such-flag",
+        "default": "fallback",
+        "expected_value": "fallback",
+        "expected_reason": "flag_not_found"
+    },
+    {
+        "name": "killed flag serves the off variant",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "f": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": true,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [],
+                    "fallthrough": {
+                        "variant": 0
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-42",
+            "attributes": {}
+        },
+        "flag_key": "f",
+        "default": "x",
+        "expected_value": "false",
+        "expected_reason": "killed"
+    },
+    {
+        "name": "kill wins over disabled",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "f": {
+                    "type": "boolean",
+                    "enabled": false,
+                    "killed": true,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [],
+                    "fallthrough": {
+                        "variant": 0
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-42",
+            "attributes": {}
+        },
+        "flag_key": "f",
+        "default": "x",
+        "expected_value": "false",
+        "expected_reason": "killed"
+    },
+    {
+        "name": "kill wins over a matching rule",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "f": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": true,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "eq",
+                                    "values": [
+                                        "pro"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 0
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-42",
+            "attributes": {
+                "plan": "pro"
+            }
+        },
+        "flag_key": "f",
+        "default": "x",
+        "expected_value": "false",
+        "expected_reason": "killed"
+    },
+    {
+        "name": "disabled flag serves the off variant",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "f": {
+                    "type": "string",
+                    "enabled": false,
+                    "killed": false,
+                    "variants": [
+                        "one",
+                        "two"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "eq",
+                                    "values": [
+                                        "pro"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 0
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-42",
+            "attributes": {
+                "plan": "pro"
+            }
+        },
+        "flag_key": "f",
+        "default": "x",
+        "expected_value": "two",
+        "expected_reason": "off"
+    },
+    {
+        "name": "all clauses match: rule serves its variant",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "checkout-redesign": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "in",
+                                    "values": [
+                                        "pro",
+                                        "enterprise"
+                                    ]
+                                },
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gte",
+                                    "values": [
+                                        "2.4.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 2000
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 8000
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-43",
+            "attributes": {
+                "plan": "pro",
+                "app_version": "2.5.1"
+            }
+        },
+        "flag_key": "checkout-redesign",
+        "default": "false",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "one clause fails: falls through",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "checkout-redesign": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "in",
+                                    "values": [
+                                        "pro",
+                                        "enterprise"
+                                    ]
+                                },
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gte",
+                                    "values": [
+                                        "2.4.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 2000
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 8000
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-43",
+            "attributes": {
+                "plan": "pro",
+                "app_version": "2.3.9"
+            }
+        },
+        "flag_key": "checkout-redesign",
+        "default": "false",
+        "expected_value": "false",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "missing attribute makes the clause false",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "checkout-redesign": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "in",
+                                    "values": [
+                                        "pro",
+                                        "enterprise"
+                                    ]
+                                },
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gte",
+                                    "values": [
+                                        "2.4.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 2000
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 8000
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-43",
+            "attributes": {
+                "plan": "pro"
+            }
+        },
+        "flag_key": "checkout-redesign",
+        "default": "false",
+        "expected_value": "false",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "unparseable semver in the context makes the clause false",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "checkout-redesign": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "in",
+                                    "values": [
+                                        "pro",
+                                        "enterprise"
+                                    ]
+                                },
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gte",
+                                    "values": [
+                                        "2.4.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 2000
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 8000
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-43",
+            "attributes": {
+                "plan": "pro",
+                "app_version": "banana"
+            }
+        },
+        "flag_key": "checkout-redesign",
+        "default": "false",
+        "expected_value": "false",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "in is case-sensitive",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "checkout-redesign": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "in",
+                                    "values": [
+                                        "pro",
+                                        "enterprise"
+                                    ]
+                                },
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gte",
+                                    "values": [
+                                        "2.4.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 2000
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 8000
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-43",
+            "attributes": {
+                "plan": "Pro",
+                "app_version": "2.5.1"
+            }
+        },
+        "flag_key": "checkout-redesign",
+        "default": "false",
+        "expected_value": "false",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "a fixed rule serve needs no user key",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "checkout-redesign": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "in",
+                                    "values": [
+                                        "pro",
+                                        "enterprise"
+                                    ]
+                                },
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gte",
+                                    "values": [
+                                        "2.4.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 2000
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 8000
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "",
+            "attributes": {
+                "plan": "enterprise",
+                "app_version": "3.0.0"
+            }
+        },
+        "flag_key": "checkout-redesign",
+        "default": "false",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "build metadata is ignored for semver precedence",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "checkout-redesign": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "in",
+                                    "values": [
+                                        "pro",
+                                        "enterprise"
+                                    ]
+                                },
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gte",
+                                    "values": [
+                                        "2.4.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 2000
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 8000
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-43",
+            "attributes": {
+                "plan": "pro",
+                "app_version": "2.4.0+build.7"
+            }
+        },
+        "flag_key": "checkout-redesign",
+        "default": "false",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "a prerelease sorts before its release",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "checkout-redesign": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "in",
+                                    "values": [
+                                        "pro",
+                                        "enterprise"
+                                    ]
+                                },
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gte",
+                                    "values": [
+                                        "2.4.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 2000
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 8000
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-43",
+            "attributes": {
+                "plan": "pro",
+                "app_version": "2.4.0-rc.1"
+            }
+        },
+        "flag_key": "checkout-redesign",
+        "default": "false",
+        "expected_value": "false",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "first matching rule wins",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "multi-rule": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "a",
+                        "b",
+                        "c",
+                        "fallthrough"
+                    ],
+                    "off_variant": 0,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "country",
+                                    "op": "eq",
+                                    "values": [
+                                        "pk"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 1
+                            }
+                        },
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "email",
+                                    "op": "contains",
+                                    "values": [
+                                        "@example.com"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 2
+                            }
+                        },
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "key",
+                                    "op": "in",
+                                    "values": [
+                                        "user-1",
+                                        "user-2"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 3
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-9",
+            "attributes": {
+                "country": "pk",
+                "email": "a@example.com"
+            }
+        },
+        "flag_key": "multi-rule",
+        "default": "x",
+        "expected_value": "b",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "a later rule matches when earlier ones do not",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "multi-rule": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "a",
+                        "b",
+                        "c",
+                        "fallthrough"
+                    ],
+                    "off_variant": 0,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "country",
+                                    "op": "eq",
+                                    "values": [
+                                        "pk"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 1
+                            }
+                        },
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "email",
+                                    "op": "contains",
+                                    "values": [
+                                        "@example.com"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 2
+                            }
+                        },
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "key",
+                                    "op": "in",
+                                    "values": [
+                                        "user-1",
+                                        "user-2"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 3
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-9",
+            "attributes": {
+                "country": "de",
+                "email": "a@example.com"
+            }
+        },
+        "flag_key": "multi-rule",
+        "default": "x",
+        "expected_value": "c",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 1
+    },
+    {
+        "name": "contains is case-sensitive",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "multi-rule": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "a",
+                        "b",
+                        "c",
+                        "fallthrough"
+                    ],
+                    "off_variant": 0,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "country",
+                                    "op": "eq",
+                                    "values": [
+                                        "pk"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 1
+                            }
+                        },
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "email",
+                                    "op": "contains",
+                                    "values": [
+                                        "@example.com"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 2
+                            }
+                        },
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "key",
+                                    "op": "in",
+                                    "values": [
+                                        "user-1",
+                                        "user-2"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 3
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-9",
+            "attributes": {
+                "email": "a@EXAMPLE.com"
+            }
+        },
+        "flag_key": "multi-rule",
+        "default": "x",
+        "expected_value": "fallthrough",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "eq is exact, not a prefix match",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "multi-rule": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "a",
+                        "b",
+                        "c",
+                        "fallthrough"
+                    ],
+                    "off_variant": 0,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "country",
+                                    "op": "eq",
+                                    "values": [
+                                        "pk"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 1
+                            }
+                        },
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "email",
+                                    "op": "contains",
+                                    "values": [
+                                        "@example.com"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 2
+                            }
+                        },
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "key",
+                                    "op": "in",
+                                    "values": [
+                                        "user-1",
+                                        "user-2"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 3
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-9",
+            "attributes": {
+                "country": "pkg"
+            }
+        },
+        "flag_key": "multi-rule",
+        "default": "x",
+        "expected_value": "fallthrough",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "the key attribute reads context.key",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "multi-rule": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "a",
+                        "b",
+                        "c",
+                        "fallthrough"
+                    ],
+                    "off_variant": 0,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "country",
+                                    "op": "eq",
+                                    "values": [
+                                        "pk"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 1
+                            }
+                        },
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "email",
+                                    "op": "contains",
+                                    "values": [
+                                        "@example.com"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 2
+                            }
+                        },
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "key",
+                                    "op": "in",
+                                    "values": [
+                                        "user-1",
+                                        "user-2"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 3
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-2",
+            "attributes": {}
+        },
+        "flag_key": "multi-rule",
+        "default": "x",
+        "expected_value": "a",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 2
+    },
+    {
+        "name": "an attribute named key does not shadow context.key",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "multi-rule": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "a",
+                        "b",
+                        "c",
+                        "fallthrough"
+                    ],
+                    "off_variant": 0,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "country",
+                                    "op": "eq",
+                                    "values": [
+                                        "pk"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 1
+                            }
+                        },
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "email",
+                                    "op": "contains",
+                                    "values": [
+                                        "@example.com"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 2
+                            }
+                        },
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "key",
+                                    "op": "in",
+                                    "values": [
+                                        "user-1",
+                                        "user-2"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 3
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-9",
+            "attributes": {
+                "key": "user-1"
+            }
+        },
+        "flag_key": "multi-rule",
+        "default": "x",
+        "expected_value": "fallthrough",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "an empty context.key does not match the key attribute",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "multi-rule": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "a",
+                        "b",
+                        "c",
+                        "fallthrough"
+                    ],
+                    "off_variant": 0,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "country",
+                                    "op": "eq",
+                                    "values": [
+                                        "pk"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 1
+                            }
+                        },
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "email",
+                                    "op": "contains",
+                                    "values": [
+                                        "@example.com"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 2
+                            }
+                        },
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "key",
+                                    "op": "in",
+                                    "values": [
+                                        "user-1",
+                                        "user-2"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 3
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "",
+            "attributes": {}
+        },
+        "flag_key": "multi-rule",
+        "default": "x",
+        "expected_value": "fallthrough",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "non-string attribute values are treated as missing",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "f": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "one",
+                        "two"
+                    ],
+                    "off_variant": 0,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "age",
+                                    "op": "eq",
+                                    "values": [
+                                        "30"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "age": 30
+            }
+        },
+        "flag_key": "f",
+        "default": "x",
+        "expected_value": "two",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "an unknown operator makes the clause false",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "f": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "one",
+                        "two"
+                    ],
+                    "off_variant": 0,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "regex",
+                                    "values": [
+                                        ".*"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "plan": "pro"
+            }
+        },
+        "flag_key": "f",
+        "default": "x",
+        "expected_value": "two",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "contains matches multibyte substrings",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "f": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "one",
+                        "two"
+                    ],
+                    "off_variant": 0,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "city",
+                                    "op": "contains",
+                                    "values": [
+                                        "köp"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "city": "Norrköping"
+            }
+        },
+        "flag_key": "f",
+        "default": "x",
+        "expected_value": "one",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "contains does not fold accents",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "f": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "one",
+                        "two"
+                    ],
+                    "off_variant": 0,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "city",
+                                    "op": "contains",
+                                    "values": [
+                                        "köp"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "city": "Norrkoping"
+            }
+        },
+        "flag_key": "f",
+        "default": "x",
+        "expected_value": "two",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "rollout assigns user-42 to the first variant at 2000bp",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "checkout-redesign": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "in",
+                                    "values": [
+                                        "pro",
+                                        "enterprise"
+                                    ]
+                                },
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gte",
+                                    "values": [
+                                        "2.4.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 2000
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 8000
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-42",
+            "attributes": {}
+        },
+        "flag_key": "checkout-redesign",
+        "default": "false",
+        "expected_value": "true",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "rollout assigns user-43 to the second variant at 2000bp",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "checkout-redesign": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "in",
+                                    "values": [
+                                        "pro",
+                                        "enterprise"
+                                    ]
+                                },
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gte",
+                                    "values": [
+                                        "2.4.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 2000
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 8000
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-43",
+            "attributes": {}
+        },
+        "flag_key": "checkout-redesign",
+        "default": "false",
+        "expected_value": "false",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "rollout without a user key serves the off variant",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "checkout-redesign": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "in",
+                                    "values": [
+                                        "pro",
+                                        "enterprise"
+                                    ]
+                                },
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gte",
+                                    "values": [
+                                        "2.4.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 2000
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 8000
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "",
+            "attributes": {}
+        },
+        "flag_key": "checkout-redesign",
+        "default": "true",
+        "expected_value": "false",
+        "expected_reason": "no_user_key"
+    },
+    {
+        "name": "three-way rollout: bucket 2404 lands in control",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "pricing-page-copy": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "control",
+                        "value-first",
+                        "social-proof"
+                    ],
+                    "off_variant": 0,
+                    "rules": [],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 3400
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 3300
+                            },
+                            {
+                                "variant": 2,
+                                "weight": 3300
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-7",
+            "attributes": {}
+        },
+        "flag_key": "pricing-page-copy",
+        "default": "x",
+        "expected_value": "control",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "three-way rollout: bucket 3420 lands in value-first",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "pricing-page-copy": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "control",
+                        "value-first",
+                        "social-proof"
+                    ],
+                    "off_variant": 0,
+                    "rules": [],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 3400
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 3300
+                            },
+                            {
+                                "variant": 2,
+                                "weight": 3300
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "alice",
+            "attributes": {}
+        },
+        "flag_key": "pricing-page-copy",
+        "default": "x",
+        "expected_value": "value-first",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "three-way rollout: bucket 6563 lands in value-first",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "pricing-page-copy": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "control",
+                        "value-first",
+                        "social-proof"
+                    ],
+                    "off_variant": 0,
+                    "rules": [],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 3400
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 3300
+                            },
+                            {
+                                "variant": 2,
+                                "weight": 3300
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-2",
+            "attributes": {}
+        },
+        "flag_key": "pricing-page-copy",
+        "default": "x",
+        "expected_value": "value-first",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "three-way rollout: bucket 9830 lands in social-proof",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "pricing-page-copy": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "control",
+                        "value-first",
+                        "social-proof"
+                    ],
+                    "off_variant": 0,
+                    "rules": [],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 3400
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 3300
+                            },
+                            {
+                                "variant": 2,
+                                "weight": 3300
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-43",
+            "attributes": {}
+        },
+        "flag_key": "pricing-page-copy",
+        "default": "x",
+        "expected_value": "social-proof",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "a bucket equal to the cumulative weight belongs to the next variant",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "pricing-page-copy": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "control",
+                        "treatment"
+                    ],
+                    "off_variant": 0,
+                    "rules": [],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 3420
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 6580
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "alice",
+            "attributes": {}
+        },
+        "flag_key": "pricing-page-copy",
+        "default": "x",
+        "expected_value": "treatment",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "a bucket one below the cumulative weight belongs to that variant",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "pricing-page-copy": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "control",
+                        "treatment"
+                    ],
+                    "off_variant": 0,
+                    "rules": [],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 3421
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 6579
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "alice",
+            "attributes": {}
+        },
+        "flag_key": "pricing-page-copy",
+        "default": "x",
+        "expected_value": "control",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "zero-weight entries never win",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "pricing-page-copy": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "a",
+                        "b",
+                        "c"
+                    ],
+                    "off_variant": 0,
+                    "rules": [],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 0
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 10000
+                            },
+                            {
+                                "variant": 2,
+                                "weight": 0
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-7",
+            "attributes": {}
+        },
+        "flag_key": "pricing-page-copy",
+        "default": "x",
+        "expected_value": "b",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "rule rollout: bucket 4328 lands in treatment",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "beta-rollout": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "treatment",
+                        "control",
+                        "off"
+                    ],
+                    "off_variant": 2,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "beta",
+                                    "op": "eq",
+                                    "values": [
+                                        "yes"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "rollout": [
+                                    {
+                                        "variant": 0,
+                                        "weight": 5000
+                                    },
+                                    {
+                                        "variant": 1,
+                                        "weight": 5000
+                                    },
+                                    {
+                                        "variant": 2,
+                                        "weight": 0
+                                    }
+                                ]
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-3",
+            "attributes": {
+                "beta": "yes"
+            }
+        },
+        "flag_key": "beta-rollout",
+        "default": "x",
+        "expected_value": "treatment",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "rule rollout: bucket 5333 lands in control",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "beta-rollout": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "treatment",
+                        "control",
+                        "off"
+                    ],
+                    "off_variant": 2,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "beta",
+                                    "op": "eq",
+                                    "values": [
+                                        "yes"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "rollout": [
+                                    {
+                                        "variant": 0,
+                                        "weight": 5000
+                                    },
+                                    {
+                                        "variant": 1,
+                                        "weight": 5000
+                                    },
+                                    {
+                                        "variant": 2,
+                                        "weight": 0
+                                    }
+                                ]
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-2",
+            "attributes": {
+                "beta": "yes"
+            }
+        },
+        "flag_key": "beta-rollout",
+        "default": "x",
+        "expected_value": "control",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "rule rollout without a user key serves the off variant",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "beta-rollout": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "treatment",
+                        "control",
+                        "off"
+                    ],
+                    "off_variant": 2,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "beta",
+                                    "op": "eq",
+                                    "values": [
+                                        "yes"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "rollout": [
+                                    {
+                                        "variant": 0,
+                                        "weight": 5000
+                                    },
+                                    {
+                                        "variant": 1,
+                                        "weight": 5000
+                                    },
+                                    {
+                                        "variant": 2,
+                                        "weight": 0
+                                    }
+                                ]
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "",
+            "attributes": {
+                "beta": "yes"
+            }
+        },
+        "flag_key": "beta-rollout",
+        "default": "x",
+        "expected_value": "off",
+        "expected_reason": "no_user_key"
+    },
+    {
+        "name": "the flag key decorrelates buckets across flags",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "new-pricing": {
+                    "type": "string",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "a",
+                        "b"
+                    ],
+                    "off_variant": 0,
+                    "rules": [],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 1000
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 9000
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-42",
+            "attributes": {}
+        },
+        "flag_key": "new-pricing",
+        "default": "x",
+        "expected_value": "b",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "semver_eq 1.2.3 against 1.2.3 matches",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_eq",
+                                    "values": [
+                                        "1.2.3"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.2.3"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "semver_eq 1.2.3 against 1.2.3+meta matches",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_eq",
+                                    "values": [
+                                        "1.2.3"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.2.3+meta"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "semver_eq 1.2.3 against 1.2.4 does not match",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_eq",
+                                    "values": [
+                                        "1.2.3"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.2.4"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "false",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "semver_gt 1.2.3 against 1.10.0 matches",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gt",
+                                    "values": [
+                                        "1.2.3"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.10.0"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "semver_gt 9.0.0 against 10.0.0 matches",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gt",
+                                    "values": [
+                                        "9.0.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "10.0.0"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "semver_gt 1.2.3 against 1.2.3 does not match",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gt",
+                                    "values": [
+                                        "1.2.3"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.2.3"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "false",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "semver_gte 1.2.3 against 1.2.3 matches",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gte",
+                                    "values": [
+                                        "1.2.3"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.2.3"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "semver_lt 1.0.0 against 1.0.0-alpha matches",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_lt",
+                                    "values": [
+                                        "1.0.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.0.0-alpha"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "semver_lt 1.0.0-alpha.1 against 1.0.0-alpha matches",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_lt",
+                                    "values": [
+                                        "1.0.0-alpha.1"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.0.0-alpha"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "semver_lt 1.0.0-alpha.beta against 1.0.0-alpha.1 matches",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_lt",
+                                    "values": [
+                                        "1.0.0-alpha.beta"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.0.0-alpha.1"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "semver_lt 1.0.0-beta against 1.0.0-alpha.beta matches",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_lt",
+                                    "values": [
+                                        "1.0.0-beta"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.0.0-alpha.beta"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "semver_lt 1.0.0-beta.11 against 1.0.0-beta.2 matches",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_lt",
+                                    "values": [
+                                        "1.0.0-beta.11"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.0.0-beta.2"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "semver_lt 1.0.0-rc.1 against 1.0.0-beta.11 matches",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_lt",
+                                    "values": [
+                                        "1.0.0-rc.1"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.0.0-beta.11"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "semver_lt 1.0.0 against 1.0.0-rc.1 matches",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_lt",
+                                    "values": [
+                                        "1.0.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.0.0-rc.1"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "semver_lt 1.0.0-rc.1 against 1.0.0 does not match",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_lt",
+                                    "values": [
+                                        "1.0.0-rc.1"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.0.0"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "false",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "semver_lte 2.0.0 against 2.0.0 matches",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_lte",
+                                    "values": [
+                                        "2.0.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "2.0.0"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "true",
+        "expected_reason": "rule_match",
+        "expected_rule_index": 0
+    },
+    {
+        "name": "semver_lte 2.0.0 against 2.0.1 does not match",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_lte",
+                                    "values": [
+                                        "2.0.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "2.0.1"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "false",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "semver_eq 1.2.3 against 1.2 does not match",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_eq",
+                                    "values": [
+                                        "1.2.3"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.2"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "false",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "semver_eq 1.2.3 against v1.2.3 does not match",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_eq",
+                                    "values": [
+                                        "1.2.3"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "v1.2.3"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "false",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "semver_eq 1.2.3 against 01.2.3 does not match",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_eq",
+                                    "values": [
+                                        "1.2.3"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "01.2.3"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "false",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "semver_lt 1.0.0 against 1.0.0- does not match",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_lt",
+                                    "values": [
+                                        "1.0.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.0.0-"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "false",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "semver_lt 1.0.0 against 1.0.0-01 does not match",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "app": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_lt",
+                                    "values": [
+                                        "1.0.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 1
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-1",
+            "attributes": {
+                "app_version": "1.0.0-01"
+            }
+        },
+        "flag_key": "app",
+        "default": "x",
+        "expected_value": "false",
+        "expected_reason": "fallthrough"
+    }
+]
