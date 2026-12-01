@@ -73,10 +73,27 @@ an already killed flag, or restoring one that is not killed, is a no-op that pub
 `fl_sdk_` prefix is rejected without a query; otherwise the key is looked up by an indexed
 plaintext column and confirmed with `hash_equals`. A failure is a 401 envelope and a log line with
 only the key prefix, never the full key. Signing secrets are different: they never leave the
-server, and they are stored with Laravel's `encrypted` cast. The endpoint is read-only and
-rate-limited per presented key (120 requests a minute by default). The limiter was first keyed by
-the resolved environment, but the throttle middleware runs before the key is resolved, so every
-SDK key shared one bucket; it is now keyed by a SHA-256 of the presented token, which also
+server, and they are stored with Laravel's `encrypted` cast.
+
+What makes guessing a key impractical is the key itself: `fl_sdk_` plus 32 random alphanumerics,
+about 190 bits. `ThrottleUnknownSdkKeys` wraps the key check and caps the distinct unrecognized keys
+one client address may present per minute (`FLAGLINE_SDK_KEY_GUESS_LIMIT`, 20 by default). Past
+the cap, further unrecognized keys from that address get a 429 `rate_limited` with `Retry-After`
+instead of a 401, and `sdk.unknown_key_limit_reached` is logged once, so a scan shows up as one
+line rather than being lost among auth failures. It only ever counts and changes responses the key
+check already refused; a valid key is always served. Refusing the whole address would slow an
+online guesser down, but behind a reverse proxy that is not trusted every SDK arrives from the
+proxy's address, and one client sending bad keys could then cut every SDK off from the ruleset,
+and from the kill switch with it. Distinct keys are counted so that a deployment still polling
+with one stale key keeps getting a 401 that names the problem. The budget is per
+`$request->ip()`, so a deployment behind a proxy must list it in `TRUSTED_PROXIES`
+(`config/trustedproxy.php`); otherwise all clients share the proxy's budget, and the auth failure
+logs show the proxy instead of the client.
+
+The endpoint is read-only and rate-limited per presented key (120 requests a minute by default).
+The limiter was first keyed by the resolved environment, but the throttle middleware runs before
+the key is resolved, so every SDK key shared one bucket; it is now keyed by a SHA-256 of the
+presented token. Every guess is a new token with a fresh budget, so that limit never
 throttles guesses at unknown keys.
 
 ## 8. One JSON error envelope for the whole API
