@@ -50,7 +50,7 @@ Evaluation and both SDKs are specified in `docs/architecture.md` and `docs/api-c
 - PHP 8.2+ / Laravel 12.x, Blade plus one static CSS file (no Node toolchain in the app)
 - SQLite by default, PostgreSQL supported; no Redis, no queue daemon
 - Pest (app and PHP SDK tests), Vitest + tsc (TypeScript SDK tests), Laravel Pint
-- SDKs: PHP 8.1+ with zero runtime dependencies; TypeScript targeting Node 18+ with zero
+- SDKs: PHP 8.2+ with zero runtime dependencies; TypeScript targeting Node 18+ with zero
   runtime npm dependencies
 
 ## Quick start
@@ -85,7 +85,7 @@ curl -i -H "Authorization: Bearer $SDK_KEY" http://127.0.0.1:8000/api/v1/ruleset
 
 The server (dashboard, publishing, the ruleset API, rules and rollouts) is implemented and
 tested, with an 85% coverage gate in CI on PHP 8.2 to 8.4. The PHP SDK (`sdks/php`, see its
-README) passes the shared vectors in `sdks/test-vectors/` on PHP 8.1 to 8.4.
+README) passes the shared vectors in `sdks/test-vectors/` on PHP 8.2 to 8.4.
 
 Quick check of the SDK endpoint once an environment exists (`php artisan
 app:create-environment qa` prints its SDK key once):

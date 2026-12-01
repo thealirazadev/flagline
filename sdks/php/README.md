@@ -4,7 +4,7 @@ The PHP SDK for flagline. It fetches an environment's signed ruleset document an
 every flag in memory, so a flag check is a function call with no network round trip, and it
 keeps answering from the last good document when the flag server is unreachable.
 
-- PHP 8.1 or newer (64-bit), zero runtime dependencies: `hash('murmur3a')`, `hash_hmac`, and
+- PHP 8.2 or newer (64-bit), zero runtime dependencies: `hash('murmur3a')`, `hash_hmac`, and
   PHP's own HTTP stream wrapper (no curl needed).
 - Same evaluation as the TypeScript SDK, proven by the shared vectors in `../test-vectors/`.
 
