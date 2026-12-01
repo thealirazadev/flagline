@@ -157,7 +157,8 @@ cache adding `s-maxage` adds that many seconds to the kill bound (see the launch
 app/
 ├── Console/Commands/
 │   ├── CreateOperatorCommand.php        # app:create-user {email} (prompts for password)
-│   └── CreateEnvironmentCommand.php     # app:create-environment {name} (prints keys once)
+│   ├── CreateEnvironmentCommand.php     # app:create-environment {name} (prints keys once)
+│   └── RotateSdkKeyCommand.php          # app:rotate-sdk-key {name} [--grace=60] (prints the new key once)
 ├── Http/
 │   ├── Controllers/                     # Api/RulesetController (bearer, ETag/304),
 │   │                                    # Auth/LoginController, FlagController,
@@ -240,6 +241,8 @@ unique email, hashed password); there is no registration.
 | id | bigint PK | |
 | name | string, unique | `production`, `staging`, ... lowercase slug, immutable |
 | sdk_key | string(64), unique, indexed | `fl_sdk_` + 32 random URL-safe chars; bearer credential |
+| previous_sdk_key | string(64), nullable, indexed | the key before the last `app:rotate-sdk-key`; still accepted until the column below |
+| previous_sdk_key_expires_at | datetime, nullable | end of the rotation grace window; null when the old key was revoked at once |
 | signing_secret | text | encrypted cast; `fl_sig_` + 40 random chars; signs rulesets |
 
 ### flags

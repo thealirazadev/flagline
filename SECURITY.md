@@ -14,6 +14,9 @@ reproduce. You should get a reply within 72 hours.
 
 - SDK keys are bearer credentials that only read the ruleset of one environment; unknown
   or malformed keys get a 401 envelope and are logged by prefix, never in full.
+- A leaked SDK key is replaced with `php artisan app:rotate-sdk-key {environment}`: the old
+  key keeps working for a grace window (60 minutes by default) so SDKs can be redeployed, or
+  stops at once with `--grace=0`.
 - Rulesets are signed with HMAC-SHA256 under a per-environment signing secret that is
   stored encrypted and never transmitted; SDKs verify the exact bytes before parsing.
 - `GET /api/v1/ruleset` is throttled per presented key (default 120 requests/minute).

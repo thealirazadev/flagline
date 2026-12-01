@@ -79,6 +79,17 @@ the resolved environment, but the throttle middleware runs before the key is res
 SDK key shared one bucket; it is now keyed by a SHA-256 of the presented token, which also
 throttles guesses at unknown keys.
 
+The SDK key travels in every request and can end up in proxy or application logs, so it has to be
+replaceable without an outage. `app:rotate-sdk-key {name}` issues a new key, prints it once, and
+moves the old one to `previous_sdk_key` with an expiry (`--grace`, 60 minutes by default, up to a
+week). Until then both keys resolve to the environment, so SDKs can be redeployed one by one while
+every instance keeps polling; each request on the old key logs `sdk.previous_key_used` with the
+environment and address, which shows what still needs the new key. `--grace=0` revokes the old
+key at once, for a key known to be leaked. Only one previous key is kept: rotating again inside a
+grace window ends the older key immediately and the command says so. Rotation does not publish a
+ruleset version, and the signing secret is not rotated with it, because SDKs verify against a
+configured secret and would reject every new document until redeployed.
+
 ## 8. One JSON error envelope for the whole API
 
 Every error under `/api/*` is rendered as `{ "error": { "code", "message" } }` with its own status:
