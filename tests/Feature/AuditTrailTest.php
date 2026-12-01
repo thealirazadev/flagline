@@ -3,6 +3,8 @@
 use App\Models\AuditLog;
 use App\Models\Environment;
 use App\Models\Flag;
+use App\Models\Rule;
+use App\Models\Ruleset;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 
@@ -129,4 +131,69 @@ it('paginates the trail', function () {
         ->and($response->viewData('entries')->total())->toBe(30);
 
     expect($this->get('/audit?page=2')->viewData('entries')->count())->toBe(5);
+});
+
+it('stamps every per-environment change with the ruleset version it published', function () {
+    $this->post('/flags', ['key' => 'checkout-redesign', 'name' => 'Checkout', 'type' => 'boolean']);
+    $flag = Flag::where('key', 'checkout-redesign')->firstOrFail();
+    $production = Environment::where('name', 'production')->firstOrFail();
+    $staging = Environment::where('name', 'staging')->firstOrFail();
+    [$true, $false] = [$flag->variants->firstWhere('value', 'true'), $flag->variants->firstWhere('value', 'false')];
+
+    // Staging publishes too, so production's versions are not just a global counter.
+    $this->put('/flags/checkout-redesign/environments/staging', [
+        'enabled' => '1', 'off_variant_id' => $false->id, 'serve' => 'variant', 'serve_variant_id' => $true->id,
+    ]);
+
+    $rule = fn (string $plan) => [
+        'description' => $plan,
+        'clauses' => [['attribute' => 'plan', 'operator' => 'eq', 'values' => $plan]],
+        'serve' => 'variant',
+        'serve_variant_id' => $true->id,
+    ];
+
+    $steps = [
+        'environment.state_changed' => fn () => $this->put('/flags/checkout-redesign/environments/production', [
+            'enabled' => '1', 'off_variant_id' => $false->id, 'serve' => 'variant', 'serve_variant_id' => $true->id,
+        ]),
+        'rule.created' => function () use ($rule) {
+            $this->post('/flags/checkout-redesign/environments/production/rules', $rule('pro'));
+            $this->post('/flags/checkout-redesign/environments/production/rules', $rule('team'));
+        },
+        'rule.updated' => fn () => $this->put('/rules/'.Rule::where('description', 'pro')->value('id'), $rule('enterprise')),
+        'rule.moved' => fn () => $this->post('/rules/'.Rule::where('description', 'team')->value('id').'/move', ['direction' => 'up']),
+        'rule.deleted' => fn () => $this->delete('/rules/'.Rule::where('description', 'team')->value('id')),
+        'flag.killed' => fn () => $this->post('/flags/checkout-redesign/environments/production/kill'),
+        'flag.restored' => fn () => $this->post('/flags/checkout-redesign/environments/production/restore'),
+    ];
+
+    foreach ($steps as $step => $run) {
+        $run();
+
+        $entry = AuditLog::latest('id')->firstOrFail();
+        $served = Ruleset::latestFor($production)->firstOrFail()->version;
+
+        expect($entry->environment_id)->toBe($production->id, $step)
+            ->and($entry->ruleset_version)->toBe($served, $step);
+    }
+
+    expect(AuditLog::where('environment_id', $staging->id)->sole()->ruleset_version)
+        ->toBe(Ruleset::latestFor($staging)->firstOrFail()->version)
+        ->and(AuditLog::whereNotNull('environment_id')->whereNull('ruleset_version')->exists())->toBeFalse();
+});
+
+it('leaves the version empty on flag-level changes, which publish to every environment', function () {
+    $this->post('/flags', ['key' => 'checkout-redesign', 'name' => 'Checkout', 'type' => 'boolean']);
+    $this->put('/flags/checkout-redesign', ['name' => 'Renamed']);
+    $this->post('/flags/checkout-redesign/archive');
+
+    expect(AuditLog::pluck('ruleset_version')->unique()->all())->toBe([null])
+        ->and(AuditLog::pluck('environment_id')->unique()->all())->toBe([null]);
+});
+
+it('refuses an environment-scoped audit row without its ruleset version', function () {
+    $production = Environment::where('name', 'production')->firstOrFail();
+
+    expect(fn () => AuditLog::record('environment.state_changed', [], [], null, $production))
+        ->toThrow(LogicException::class, 'ruleset version');
 });
