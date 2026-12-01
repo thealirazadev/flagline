@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\CarriesLockVersion;
 use App\Http\Requests\Concerns\ValidatesServe;
 use App\Models\Flag;
 use App\Models\Rule;
@@ -12,6 +13,7 @@ use Illuminate\Validation\Validator;
 
 class SaveRuleRequest extends FormRequest
 {
+    use CarriesLockVersion;
     use ValidatesServe;
 
     public const MAX_CLAUSES = 20;
@@ -57,7 +59,7 @@ class SaveRuleRequest extends FormRequest
             'clauses.*.operator' => ['required', ValidationRule::in(RuleClause::OPERATORS)],
             'clauses.*.values' => ['required', 'array', 'min:1', 'max:'.self::MAX_VALUES],
             'clauses.*.values.*' => ['string', 'max:255'],
-        ] + $this->serveRules();
+        ] + $this->serveRules() + $this->lockVersionRules();
     }
 
     public function withValidator(Validator $validator): void

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\StaleEditException;
 use App\Http\Requests\StoreFlagRequest;
 use App\Http\Requests\UpdateFlagRequest;
 use App\Models\AuditLog;
@@ -128,10 +129,13 @@ class FlagController extends Controller
 
         try {
             $this->publisher->publishToAll(function () use ($request, $flag, $before) {
-                $flag->refresh()->update($request->validated());
+                $flag->refresh()->update($request->safe()->only(['name', 'description']));
+                $flag->claimLockVersion($request->lockVersion(), 'flag');
 
                 AuditLog::record('flag.updated', $before, $this->snapshot($flag->fresh()), $flag);
             });
+        } catch (StaleEditException $e) {
+            throw $e;
         } catch (Throwable $e) {
             report($e);
 

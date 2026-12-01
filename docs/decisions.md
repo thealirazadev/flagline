@@ -125,3 +125,22 @@ scheduled daily, which keeps the newest `FLAGLINE_RULESET_KEEP` versions per env
 default, never fewer than 1) and deletes only versions older than that cutoff. Only the latest row
 is ever served, so pruning cannot affect what SDKs receive, and because the latest version is
 always kept, `max(version) + 1` stays monotonic after a prune.
+
+## 13. Edit forms carry the version they were rendered from
+
+The state, rule and flag details forms each submit every field they show, so before this, two
+operators editing the same row was last-write-wins: someone who opened the page before a colleague
+raised a rollout to 30% would put it back to 10% on save, and the audit trail would record that as
+an intentional change. `flags`, `flag_environments` and `rules` now carry a `lock_version`, the
+forms send it as a hidden field, and the save claims the next version with
+`UPDATE ... SET lock_version = lock_version + 1 WHERE id = ? AND lock_version = ?` inside the
+publish transaction. Zero affected rows means the page was outdated: the transaction rolls back,
+so there is no config change, audit row or ruleset version, and the operator is sent back to the
+page without their stale input so they see what is live now. The compare-and-swap is atomic on
+SQLite (one writer) and on PostgreSQL (the second UPDATE waits for the first and re-checks the
+row), which a read-then-compare would not be. A validation round trip keeps the version the form
+was first rendered with, so fixing a typo cannot launder a stale edit. A request without the field
+is saved unchecked but still bumps the version, so forms already open notice it. Kill and restore
+do not bump it: they change a column no form writes, and an open state form should stay usable
+during an incident. A lost version race still retries cleanly, because the rolled back attempt
+takes its claim with it.

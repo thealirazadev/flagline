@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\CarriesLockVersion;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateFlagRequest extends FormRequest
 {
+    use CarriesLockVersion;
+
     public function authorize(): bool
     {
         return true;
@@ -22,6 +25,6 @@ class UpdateFlagRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
-        ];
+        ] + $this->lockVersionRules();
     }
 }

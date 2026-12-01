@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\CarriesLockVersion;
 use App\Http\Requests\Concerns\ValidatesServe;
 use App\Models\Flag;
 use Illuminate\Foundation\Http\FormRequest;
@@ -10,6 +11,7 @@ use Illuminate\Validation\Validator;
 
 class UpdateFlagEnvironmentRequest extends FormRequest
 {
+    use CarriesLockVersion;
     use ValidatesServe;
 
     public function authorize(): bool
@@ -31,7 +33,7 @@ class UpdateFlagEnvironmentRequest extends FormRequest
         return [
             'enabled' => ['nullable', 'boolean'],
             'off_variant_id' => ['required', 'integer', $belongsToFlag],
-        ] + $this->serveRules();
+        ] + $this->serveRules() + $this->lockVersionRules();
     }
 
     public function withValidator(Validator $validator): void

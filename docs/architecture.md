@@ -141,7 +141,7 @@ cache adding `s-maxage` adds that many seconds to the kill bound (see the launch
 
 | Failure | Handling |
 |---|---|
-| Two operators save the same flag concurrently | Last commit wins on config rows; the version unique index plus one retry (above) keeps versions contiguous; both saves are audited. |
+| Two operators save the same flag concurrently | Each edit form carries the row's `lock_version`; the save claims the next one with a compare-and-swap inside the publish transaction, so a save made from an outdated page is refused and rolled back (no config change, audit row, or version) and the operator sees the latest values. The version unique index plus one retry (above) keeps versions contiguous. |
 | Publish transaction fails mid-way | Full rollback: no config change, no audit row, no version. Friendly error to the operator; details logged. |
 | SDK poll: network error, timeout, 5xx, or 401 | Keep last good ruleset, schedule next poll, invoke the error callback (`network` or `http_status`). Never throw from `variation()`. |
 | SDK poll: signature mismatch or unknown `schema_version` | Discard body, keep last good ruleset, error callback (`signature_mismatch` / `schema_version`). Protects against tampering proxies, misconfigured secrets, and old SDKs misreading new semantics. |
@@ -251,6 +251,7 @@ unique email, hashed password); there is no registration.
 | description | text, nullable | |
 | type | string enum | `boolean` \| `string` |
 | archived_at | datetime, nullable | archived flags drop out of new rulesets; history kept |
+| lock_version | unsigned int, default 0 | bumped by every full-form save; a save from an older version is refused |
 
 ### variants
 | Field | Type | Notes |
@@ -276,6 +277,7 @@ One row per (flag, environment), created with the flag.
 | off_variant_id | bigint FK → variants.id | served when killed/off/no_user_key |
 | fallthrough_variant_id | bigint FK → variants.id, nullable | fixed fallthrough serve |
 | fallthrough_rollout | json (text), nullable | `[{variant_id, weight}]`, basis points |
+| lock_version | unsigned int, default 0 | bumped by every full-form save; a save from an older version is refused |
 
 Indexes: unique `(flag_id, environment_id)`. Exactly one of `fallthrough_variant_id` /
 `fallthrough_rollout` is non-null (validated in the Form Request and the publisher).
@@ -289,6 +291,7 @@ Indexes: unique `(flag_id, environment_id)`. Exactly one of `fallthrough_variant
 | description | string, nullable | operator note shown in the UI |
 | serve_variant_id | bigint FK → variants.id, nullable | exactly one of the two serves non-null |
 | serve_rollout | json (text), nullable | `[{variant_id, weight}]`, basis points |
+| lock_version | unsigned int, default 0 | bumped by every full-form save; a save from an older version is refused |
 
 Indexes: unique `(flag_environment_id, priority)`.
 

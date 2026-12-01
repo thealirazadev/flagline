@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasLockVersion;
 use Database\Factories\FlagEnvironmentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,8 @@ class FlagEnvironment extends Model
 {
     /** @use HasFactory<FlagEnvironmentFactory> */
     use HasFactory;
+
+    use HasLockVersion;
 
     protected $fillable = [
         'flag_id',
@@ -32,6 +35,7 @@ class FlagEnvironment extends Model
             'enabled' => 'boolean',
             'killed' => 'boolean',
             'fallthrough_rollout' => 'array',
+            'lock_version' => 'integer',
         ];
     }
 
