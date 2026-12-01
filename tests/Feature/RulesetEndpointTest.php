@@ -100,7 +100,7 @@ it('serves the full document when If-None-Match names another version', function
         ->assertOk()->assertHeader('X-Flagline-Signature');
 });
 
-it('throttles guesses at unknown keys before looking them up', function () {
+it('throttles a repeated unknown key before looking it up', function () {
     config(['flagline.sdk_rate_limit' => 3]);
     $guess = ['Authorization' => 'Bearer fl_sdk_guess'];
 

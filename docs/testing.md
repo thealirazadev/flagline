@@ -38,7 +38,11 @@ Feature:
 - Ruleset API: 200 with ETag and a signature over the exact bytes, 304 on a matching, weak, listed
   or wildcard ETag, a stable version-0 document for a fresh environment, a dashboard change
   visible on the next fetch, the error envelope for bad keys, methods and paths, and per-key rate
-  limiting that also throttles guesses at unknown keys.
+  limiting, including a repeated unknown key.
+- Unknown SDK keys: the per-address cap on distinct unrecognized keys (429 with `Retry-After`
+  past it), valid keys always served and never counted, a repeated stale key counted once,
+  separate budgets per address, the window ending, one log line, turning it off, and client
+  addresses read through a trusted proxy.
 - Publishing: one retry when another publisher takes the version first, no retry for a conflict
   the mutation raised, and every dashboard mutation (kill, state, flag edit, archive, rule edit,
   move, delete) still landing after a retry.
