@@ -13,6 +13,10 @@
   for the publish-conflict retry.
 - CI on PHP 8.2, 8.3, and 8.4 with an 85% coverage gate.
 
+### Changed
+- The TypeScript SDK needs Node 20 or newer (Node 18 is end of life). Its tests run on Vitest 4
+  across Node 20, 22, and 24.
+
 ### Fixed
 - A publish that lost its version race and retried could silently drop the change it was
   publishing (a kill, a state or flag edit, an archive, a rule edit, move or delete), because

@@ -226,7 +226,7 @@ tests/
   Each SDK is an independent package with its own lockfile; the shared vectors are plain JSON.
 
 No other runtime dependencies. Signing is `hash_hmac` + `hash_equals` (PHP) and `node:crypto`
-`createHmac` + `timingSafeEqual` (TS). The TS SDK targets Node 18+ with zero runtime npm
+`createHmac` + `timingSafeEqual` (TS). The TS SDK targets Node 20+ with zero runtime npm
 dependencies; murmur3 and semver are small inline implementations proven by the vectors.
 
 ## Data model

@@ -15,7 +15,7 @@
   },
   "files": ["dist"],
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -24,8 +24,11 @@
     "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {
-    "@types/node": "18.19.130",
+    "@types/node": "20.19.43",
     "typescript": "5.9.3",
-    "vitest": "3.2.7"
+    "vitest": "4.1.12"
+  },
+  "overrides": {
+    "vite": "7.3.8"
   }
 }

@@ -5,7 +5,7 @@ evaluates every flag in memory, so a flag check is a synchronous function call w
 network round trip, and it keeps answering from the last good document when the flag server
 is unreachable.
 
-- Node 18 or newer, ESM, zero runtime dependencies (`node:crypto` and global `fetch`).
+- Node 20 or newer, ESM, zero runtime dependencies (`node:crypto` and global `fetch`).
 - Same evaluation as the PHP SDK, proven by the shared vectors in `../test-vectors/`.
 
 ## Usage

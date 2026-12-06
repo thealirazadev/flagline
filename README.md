@@ -50,7 +50,7 @@ Evaluation and both SDKs are specified in `docs/architecture.md` and `docs/api-c
 - PHP 8.2+ / Laravel 12.x, Blade plus one static CSS file (no Node toolchain in the app)
 - SQLite by default, PostgreSQL supported; no Redis, no queue daemon
 - Pest (app and PHP SDK tests), Vitest + tsc (TypeScript SDK tests), Laravel Pint
-- SDKs: PHP 8.2+ with zero runtime dependencies; TypeScript targeting Node 18+ with zero
+- SDKs: PHP 8.2+ with zero runtime dependencies; TypeScript targeting Node 20+ with zero
   runtime npm dependencies
 
 ## Quick start
