@@ -18,6 +18,9 @@
   across Node 20, 22, and 24.
 
 ### Fixed
+- PHP SDK: a variant index or rollout weight written as an integral float (`1.0`, `2000.0`)
+  was ignored, so the PHP SDK served the default where the TypeScript SDK served the variant.
+  JSON has one number type; both SDKs now read `2.0` as `2`, and the shared vectors cover it.
 - TypeScript SDK: calling `stop()` and then `start()` while the first fetch was still in flight
   left two polling timers running, so the client polled twice as often until stopped.
 - A publish that lost its version race and retried could silently drop the change it was

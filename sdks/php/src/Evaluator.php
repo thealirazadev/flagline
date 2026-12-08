@@ -139,7 +139,7 @@ final class Evaluator
             $bucket = Bucketer::bucket($flagKey, $userKey);
             $cumulative = 0;
             foreach (self::listOf($serve['rollout']) as $entry) {
-                $cumulative += is_array($entry) && is_int($entry['weight'] ?? null) ? $entry['weight'] : 0;
+                $cumulative += (is_array($entry) ? self::integer($entry['weight'] ?? null) : null) ?? 0;
                 if ($bucket < $cumulative) {
                     return self::variant($flag, $entry['variant'] ?? null, $default, $reason, $ruleIndex);
                 }
@@ -162,6 +162,7 @@ final class Evaluator
     private static function variant(array $flag, mixed $index, string|bool $default, string $reason, ?int $ruleIndex): EvaluationDetail
     {
         $variants = self::listOf($flag['variants'] ?? null);
+        $index = self::integer($index);
         $value = is_int($index) ? ($variants[$index] ?? null) : null;
 
         if (! is_string($value)) {
@@ -182,6 +183,23 @@ final class Evaluator
     private static function fallback(string|bool $default, string $reason, ?int $ruleIndex = null): EvaluationDetail
     {
         return new EvaluationDetail($default, $reason, $ruleIndex, true);
+    }
+
+    /**
+     * A JSON integer. JSON has one number type, so 2.0 is the integer 2, as it is to the
+     * TypeScript SDK; a fractional, infinite or non-number value is not an integer. Integral
+     * floats past the int range stay floats, which can only miss a variant index.
+     */
+    private static function integer(mixed $value): int|float|null
+    {
+        if (is_int($value)) {
+            return $value;
+        }
+        if (! is_float($value) || ! is_finite($value) || floor($value) !== $value) {
+            return null;
+        }
+
+        return abs($value) < PHP_INT_MAX ? (int) $value : $value;
     }
 
     /** @return list<mixed> */

@@ -3421,6 +3421,236 @@
         "expected_reason": "fallthrough"
     },
     {
+        "name": "a weight written as 2000.0 is the integer 2000",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "checkout-redesign": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "in",
+                                    "values": [
+                                        "pro",
+                                        "enterprise"
+                                    ]
+                                },
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gte",
+                                    "values": [
+                                        "2.4.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0,
+                                "weight": 2000.0
+                            },
+                            {
+                                "variant": 1,
+                                "weight": 8000.0
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-42",
+            "attributes": {}
+        },
+        "flag_key": "checkout-redesign",
+        "default": "false",
+        "expected_value": "true",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "a variant index written as 0.0 is the index 0",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "checkout-redesign": {
+                    "type": "boolean",
+                    "enabled": true,
+                    "killed": false,
+                    "variants": [
+                        "true",
+                        "false"
+                    ],
+                    "off_variant": 1,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "in",
+                                    "values": [
+                                        "pro",
+                                        "enterprise"
+                                    ]
+                                },
+                                {
+                                    "attribute": "app_version",
+                                    "op": "semver_gte",
+                                    "values": [
+                                        "2.4.0"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "rollout": [
+                            {
+                                "variant": 0.0,
+                                "weight": 2000
+                            },
+                            {
+                                "variant": 1.0,
+                                "weight": 8000
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-42",
+            "attributes": {}
+        },
+        "flag_key": "checkout-redesign",
+        "default": "false",
+        "expected_value": "true",
+        "expected_reason": "fallthrough"
+    },
+    {
+        "name": "an off variant written as 1.0 is the index 1",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "f": {
+                    "type": "string",
+                    "enabled": false,
+                    "killed": false,
+                    "variants": [
+                        "one",
+                        "two"
+                    ],
+                    "off_variant": 1.0,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "eq",
+                                    "values": [
+                                        "pro"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 0
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-42",
+            "attributes": {
+                "plan": "pro"
+            }
+        },
+        "flag_key": "f",
+        "default": "x",
+        "expected_value": "two",
+        "expected_reason": "off"
+    },
+    {
+        "name": "a fractional variant index serves the default",
+        "document": {
+            "schema_version": 1,
+            "environment": "test",
+            "version": 1,
+            "published_at": "2026-11-30T00:00:00Z",
+            "flags": {
+                "f": {
+                    "type": "string",
+                    "enabled": false,
+                    "killed": false,
+                    "variants": [
+                        "one",
+                        "two"
+                    ],
+                    "off_variant": 0.5,
+                    "rules": [
+                        {
+                            "clauses": [
+                                {
+                                    "attribute": "plan",
+                                    "op": "eq",
+                                    "values": [
+                                        "pro"
+                                    ]
+                                }
+                            ],
+                            "serve": {
+                                "variant": 0
+                            }
+                        }
+                    ],
+                    "fallthrough": {
+                        "variant": 0
+                    }
+                }
+            }
+        },
+        "context": {
+            "key": "user-42",
+            "attributes": {
+                "plan": "pro"
+            }
+        },
+        "flag_key": "f",
+        "default": "x",
+        "expected_value": "x",
+        "expected_reason": "off"
+    },
+    {
         "name": "a boolean default reads a boolean flag as a boolean",
         "document": {
             "schema_version": 1,
