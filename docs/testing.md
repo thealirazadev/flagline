@@ -50,6 +50,10 @@ Feature:
   flags starting off and published in the new environment.
 - Retention: `app:prune-rulesets` keeps the newest versions and still serves the latest, and
   leaves environments under the limit alone.
+- Server to SDK contract: flags configured through the dashboard are fetched from
+  `/api/v1/ruleset` and handed to the PHP SDK (`sdks/php/src`, autoloaded for tests only), which
+  verifies the signature and evaluates them: rollout buckets, rule order after a move, a kill,
+  and an archived flag. The TypeScript SDK is held to the same results by the shared vectors.
 
 PHP SDK (`sdks/php`, its own Pest suite):
 - Shared vectors: every bucketing vector (hash and bucket via `hash('murmur3a')`) and every
