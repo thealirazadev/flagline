@@ -151,33 +151,38 @@ cache adding `s-maxage` adds that many seconds to the kill bound (see the launch
 | SQLite `database is locked` under write contention | `busy_timeout` set; the publish retry covers the residual failure. |
 | Operator kills a flag while SDKs are mid-poll | The in-flight response may carry the old version; the next poll gets the kill within the documented bound. |
 
-## Proposed folder / file tree
+## Folder / file tree
 
 ```
 app/
 ├── Console/Commands/
 │   ├── CreateOperatorCommand.php        # app:create-user {email} (prompts for password)
 │   ├── CreateEnvironmentCommand.php     # app:create-environment {name} (prints keys once)
-│   └── RotateSdkKeyCommand.php          # app:rotate-sdk-key {name} [--grace=60] (prints the new key once)
+│   ├── RotateSdkKeyCommand.php          # app:rotate-sdk-key {name} [--grace=60] (prints the new key once)
+│   └── PruneRulesetsCommand.php         # app:prune-rulesets (scheduled daily)
+├── Exceptions/StaleEditException.php    # a save from an outdated page (lock_version)
 ├── Http/
 │   ├── Controllers/                     # Api/RulesetController (bearer, ETag/304),
 │   │                                    # Auth/LoginController, FlagController,
-│   │                                    # FlagEnvironmentController (per-env state),
-│   │                                    # KillSwitchController, RuleController,
+│   │                                    # FlagEnvironmentController (per-env state,
+│   │                                    # kill and restore), RuleController,
 │   │                                    # EnvironmentController, AuditLogController
 │   ├── Requests/                        # Login, StoreFlag, UpdateFlag,
-│   │                                    # UpdateFlagEnvironment, StoreRule, UpdateRule
-│   └── Middleware/AuthenticateSdkKey.php# resolves Environment from the bearer token
+│   │                                    # UpdateFlagEnvironment, SaveRule;
+│   │                                    # Concerns/ValidatesServe, CarriesLockVersion
+│   └── Middleware/
+│       ├── AuthenticateSdkKey.php       # resolves Environment from the bearer token
+│       └── ThrottleUnknownSdkKeys.php   # caps distinct unrecognized keys per address
 ├── Models/                              # User, Environment, Flag, Variant,
 │                                        # FlagEnvironment, Rule, RuleClause,
-│                                        # Ruleset, AuditLog
+│                                        # Ruleset, AuditLog; Concerns/HasLockVersion
 └── Support/
     ├── RulesetPublisher.php             # THE transaction: mutate, audit, build, insert
     ├── RulesetBuilder.php               # config rows to the schema-v1 document array
     ├── RulesetSigner.php                # HMAC-SHA256 sign/verify over exact bytes
     └── KeyGenerator.php                 # fl_sdk_* / fl_sig_* random tokens
 
-config/flagline.php                      # retention, publish retry (env-backed)
+config/flagline.php                      # retention, SDK rate limits (env-backed)
 database/                                # migrations (framework tables, then one per table
                                          # below in dependency order), factories, seeder
 public/css/app.css                       # the only stylesheet; no Node build
@@ -186,25 +191,30 @@ resources/views/                         # layouts/app, auth/login, flags/{index
                                          # environments/index, audit/index
 routes/
 ├── web.php                              # login + dashboard (auth middleware)
-└── api.php                              # GET /api/v1/ruleset (AuthenticateSdkKey only)
+└── api.php                              # GET /api/v1/ruleset (throttle, unknown-key cap,
+                                         # AuthenticateSdkKey)
 
 sdks/
 ├── test-vectors/
 │   ├── bucketing.json                   # [{flag_key, user_key, hash, bucket}]
 │   └── evaluation.json                  # [{name, document, context, flag_key, default,
-│                                        #   expected_value, expected_reason}]
+│                                        #   expected_value, expected_reason,
+│                                        #   expected_rule_index?}]
 ├── php/                                 # composer package flagline/flagline-php:
 │   │                                    # composer.json, tests/ (Pest, ../test-vectors)
-│   └── src/{Client,Fetcher,Evaluator,Bucketer,Semver,Signature}.php
+│   └── src/{Client,Fetcher,Evaluator,Bucketer,Semver,Signature,FileCache}.php, Http/
 └── typescript/                          # npm package flagline-node:
     │                                    # package.json, tests/ (Vitest, ../test-vectors)
     └── src/{client,fetcher,evaluator,bucketer,semver,signature}.ts
 
 tests/
-├── Feature/                             # Auth, FlagCrud, FlagEnvironment, Rules,
-│                                        # KillSwitch, RulesetApi, AuditTrail,
-│                                        # PublishConcurrency
-└── Unit/                                # RulesetBuilder, RulesetSigner, KeyGenerator
+├── Feature/                             # Auth, FlagCrud, FlagEnvironment, RuleBuilder,
+│                                        # KillSwitch, RulesetEndpoint, AuditTrail,
+│                                        # StaleEdit, PublishConflict, PublishRetry,
+│                                        # CreateEnvironment, RotateSdkKey,
+│                                        # UnknownSdkKeyLimit, PruneRulesets,
+│                                        # SdkContract (server output through the PHP SDK)
+└── Unit/                                # RulesetSigner, KeyGenerator
 ```
 
 ## Tech stack with rationale
@@ -342,8 +352,10 @@ Framework tables: `sessions`, `cache` (database drivers; no queue tables, nothin
 
 - **Database (single source of truth)** - environments, flags, variants, per-env state, rules,
   clauses, published rulesets, audit trail, sessions. One backup covers everything.
-- **SDK memory** - the last good ruleset document plus its ETag. Nothing on disk; a restarted
-  SDK is `not_ready` until its first successful fetch (bootstrap files are backlog).
+- **SDK memory** - the last good ruleset document plus its ETag. The TypeScript SDK keeps
+  nothing on disk, so a restarted process is `not_ready` until its first successful fetch
+  (bootstrap files are backlog). The PHP SDK can also keep the signed body in a file
+  (`cache_path`) for request-scoped PHP; the file is re-verified on every read.
 - **Secrets/config** - `.env` only, except signing secrets, stored encrypted at rest via the
   `encrypted` cast (`APP_KEY`); SDK keys are plaintext so the indexed bearer lookup works.
 
@@ -360,6 +372,9 @@ PostgreSQL; there is no worker, and the ruleset prune is the only scheduled task
 | `DB_CONNECTION` / `DB_*` | `sqlite` (default) or `pgsql` + credentials. |
 | `SESSION_DRIVER` / `CACHE_STORE` | `database`. |
 | `FLAGLINE_RULESET_KEEP` | Published versions retained per environment (default 50). |
+| `FLAGLINE_SDK_RATE_LIMIT` | Ruleset requests per minute per SDK key (default 120). |
+| `FLAGLINE_SDK_KEY_GUESS_LIMIT` | Distinct unrecognized SDK keys one address may present per minute (default 20; 0 turns it off). |
+| `TRUSTED_PROXIES` | Reverse proxy addresses or CIDR ranges, so client addresses come from `X-Forwarded-For`. |
 
 Config is read once in `config/flagline.php`; code reads config, never `env()` directly. SDK
 configuration (base URL, SDK key, signing secret, poll seconds, timeout) lives in the consuming
