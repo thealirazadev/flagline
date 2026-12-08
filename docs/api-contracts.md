@@ -264,8 +264,9 @@ client.stop();
 
 Documents inside vectors are complete schema-v1 documents (elided above); `"document": null`
 means no ruleset has been fetched yet (reason `not_ready`). `expected_rule_index` is present
-exactly when `expected_reason` is `rule_match`. Expected values are the variant strings;
-boolean conversion is tested separately per SDK.
+exactly when `expected_reason` is `rule_match`. A string `default` asks for the variant
+string; a boolean `default` (`true`/`false`) asks for a boolean flag the way `boolVariation`
+does, and `expected_value` is then a boolean too.
 
 ---
 

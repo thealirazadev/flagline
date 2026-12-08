@@ -16,8 +16,8 @@ interface EvaluationVector {
   document: RulesetDocument | null;
   context: Context;
   flag_key: string;
-  default: string;
-  expected_value: string;
+  default: string | boolean;
+  expected_value: string | boolean;
   expected_reason: string;
   expected_rule_index?: number;
 }
