@@ -138,6 +138,12 @@ export class FlaglineClient {
       return;
     }
 
+    // A stop() and start() while a fetch is in flight leaves two polls awaiting it; only
+    // the last one may keep a timer, or the client would poll twice as often from then on.
+    if (this.timer !== null) {
+      clearTimeout(this.timer);
+    }
+
     // Plus or minus 10 percent, so a fleet started together does not poll in lockstep.
     const delay = this.pollSeconds * 1000 * (1 - JITTER + 2 * JITTER * Math.random());
     this.timer = setTimeout(() => void this.poll(), delay);

@@ -18,6 +18,8 @@
   across Node 20, 22, and 24.
 
 ### Fixed
+- TypeScript SDK: calling `stop()` and then `start()` while the first fetch was still in flight
+  left two polling timers running, so the client polled twice as often until stopped.
 - A publish that lost its version race and retried could silently drop the change it was
   publishing (a kill, a state or flag edit, an archive, a rule edit, move or delete), because
   the retry saved models that still held the rolled back values. Mutations now re-read first.

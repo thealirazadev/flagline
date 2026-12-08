@@ -202,6 +202,27 @@ describe("FlaglineClient", () => {
       expect(client.ready).toBe(true);
     });
 
+    it("keeps one polling schedule when restarted while the first fetch is in flight", async () => {
+      const { client, requests } = track(
+        setup(
+          [signed(document(1)), new Response(null, { status: 304 }), new Response(null, { status: 304 })],
+          { pollSeconds: 30 },
+        ),
+      );
+      const first = client.start();
+      client.stop();
+      const second = client.start();
+      await Promise.all([first, second]);
+      expect(requests).toHaveLength(1);
+
+      await vi.advanceTimersByTimeAsync(33_100);
+      expect(requests).toHaveLength(2);
+
+      client.stop();
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(requests).toHaveLength(2);
+    });
+
     it("ignores a second start()", async () => {
       const { client, requests } = track(setup([signed(document(1))]));
       await client.start();
