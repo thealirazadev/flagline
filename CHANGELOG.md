@@ -18,6 +18,11 @@
   across Node 20, 22, and 24.
 
 ### Fixed
+- When every flag key in an environment was a number in order (`0`, or `0` and `1`), the
+  server wrote the document's `flags` as a JSON list instead of an object, because PHP holds
+  such keys as integers. The TypeScript SDK refused that document, so it served defaults for
+  every flag. `flags` is now always an object; the next publish in an affected environment
+  replaces the stored document.
 - `app:create-environment` and `app:rotate-sdk-key` wrote no audit row, because
   `audit_logs.user_id` was required and artisan commands have no operator. The column is now
   nullable, rows carry an `actor` (`user` or `cli`), both commands record

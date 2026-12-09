@@ -129,3 +129,17 @@ it('throttles a repeated unknown key before looking it up', function () {
 
     $this->get('/api/v1/ruleset', $this->auth)->assertOk();
 });
+
+it('keeps the flags map a JSON object when the flag keys are 0, 1, ...', function () {
+    // PHP turns string keys "0" and "1" into integers, and json_encode writes such an array
+    // as a JSON list. The TypeScript SDK refuses a document whose flags are not an object.
+    $this->actingAs(User::factory()->create());
+    $this->post('/flags', ['key' => '0', 'name' => 'Zero', 'type' => 'boolean']);
+    $this->post('/flags', ['key' => '1', 'name' => 'One', 'type' => 'boolean']);
+
+    $body = $this->get('/api/v1/ruleset', $this->auth)->assertOk()->getContent();
+    $document = json_decode($body, false, 512, JSON_THROW_ON_ERROR);
+
+    expect($document->flags)->toBeObject()
+        ->and($body)->toContain('"flags":{"0":{')->toContain('},"1":{');
+});

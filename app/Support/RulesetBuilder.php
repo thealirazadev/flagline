@@ -10,7 +10,6 @@ use App\Models\RuleClause;
 use DateTimeImmutable;
 use DateTimeZone;
 use JsonException;
-use stdClass;
 
 /**
  * Turns the config rows of one environment into the schema-v1 ruleset document
@@ -63,9 +62,10 @@ class RulesetBuilder
      */
     public function encode(array $document): string
     {
-        if ($document['flags'] === []) {
-            $document['flags'] = new stdClass;
-        }
+        // Always a JSON object: an empty array, or flag keys that PHP holds as the integers
+        // 0, 1, ... (keys like "0" are valid), would otherwise be written as a JSON list,
+        // which the TypeScript SDK refuses as a whole document.
+        $document['flags'] = (object) $document['flags'];
 
         return json_encode(
             $document,
