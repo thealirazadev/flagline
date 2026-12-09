@@ -84,6 +84,23 @@ it('rate limits per key without affecting other keys', function () {
     $this->get('/api/v1/ruleset', ['Authorization' => 'Bearer '.$staging->sdk_key])->assertOk();
 });
 
+it('gives every client address its own budget for a shared key', function () {
+    config(['flagline.sdk_rate_limit' => 3]);
+    $first = ['REMOTE_ADDR' => '203.0.113.10'];
+    $second = ['REMOTE_ADDR' => '203.0.113.11'];
+
+    foreach (range(1, 3) as $i) {
+        $this->withServerVariables($first)->get('/api/v1/ruleset', $this->auth)->assertOk();
+    }
+    $this->withServerVariables($first)->get('/api/v1/ruleset', $this->auth)
+        ->assertStatus(429)->assertJsonPath('error.code', 'rate_limited');
+
+    foreach (range(1, 3) as $i) {
+        $this->withServerVariables($second)->get('/api/v1/ruleset', $this->auth)->assertOk();
+    }
+    $this->withServerVariables($second)->get('/api/v1/ruleset', $this->auth)->assertStatus(429);
+});
+
 it('answers 304 to a weak, listed, or wildcard If-None-Match', function (string $form) {
     $etag = $this->get('/api/v1/ruleset', $this->auth)->headers->get('ETag');
 

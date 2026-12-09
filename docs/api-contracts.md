@@ -25,7 +25,7 @@ Base URL: value of `APP_URL`. Timestamps are ISO-8601 UTC.
 | 401 | `unauthorized` | `Authorization: Bearer` header missing, malformed, or key unknown. |
 | 404 | `not_found` | Any other `/api/*` path. |
 | 405 | `method_not_allowed` | Any method other than GET on the ruleset URL. |
-| 429 | `rate_limited` | Per-SDK-key throttle exceeded (default 120 requests/minute), or too many distinct unrecognized keys from one client address (default 20/minute; only ever replaces a 401). Both send `Retry-After`. |
+| 429 | `rate_limited` | Per SDK key and client address throttle exceeded (default 120 requests/minute; SDK instances behind one address share it), or too many distinct unrecognized keys from one client address (default 20/minute; only ever replaces a 401). Both send `Retry-After`. |
 | 500 | `server_error` | Unexpected error (details logged, never returned). |
 
 Auth failures are logged with the key prefix (`fl_sdk_ab...`), never the full key.

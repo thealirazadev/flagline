@@ -18,6 +18,11 @@
   across Node 20, 22, and 24.
 
 ### Fixed
+- The ruleset rate limit was keyed by the SDK key alone, so every SDK instance of an
+  environment shared one 120 a minute budget and a fleet of more than 60 instances at the
+  default poll was answered 429, although the docs said hundreds of instances were fine. The
+  limit is now per SDK key and client address (`FLAGLINE_SDK_RATE_LIMIT` still sets the number),
+  and the docs state it: instances behind one NAT address or an untrusted proxy share a budget.
 - PHP SDK: a variant index or rollout weight written as an integral float (`1.0`, `2000.0`)
   was ignored, so the PHP SDK served the default where the TypeScript SDK served the variant.
   JSON has one number type; both SDKs now read `2.0` as `2`, and the shared vectors cover it.

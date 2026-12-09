@@ -90,11 +90,17 @@ with one stale key keeps getting a 401 that names the problem. The budget is per
 (`config/trustedproxy.php`); otherwise all clients share the proxy's budget, and the auth failure
 logs show the proxy instead of the client.
 
-The endpoint is read-only and rate-limited per presented key (120 requests a minute by default).
-The limiter was first keyed by the resolved environment, but the throttle middleware runs before
-the key is resolved, so every SDK key shared one bucket; it is now keyed by a SHA-256 of the
-presented token. Every guess is a new token with a fresh budget, so that limit never
-throttles guesses at unknown keys.
+The endpoint is read-only and rate-limited per presented key and client address (120 requests a
+minute by default). The limiter was first keyed by the resolved environment, but the throttle
+middleware runs before the key is resolved, so every SDK key shared one bucket; it was then keyed
+by a SHA-256 of the presented token alone. That still put every SDK instance of an environment in
+one bucket, because they all present the same key: at the default 30 second poll, the 61st
+instance pushed the whole fleet into 429s, while these docs said hundreds of instances were fine.
+The bucket is now the token digest plus `$request->ip()`, so each instance host gets its own 120 a
+minute (60 instances per address at the default poll). Instances that share an address, behind a
+NAT gateway or a reverse proxy missing from `TRUSTED_PROXIES`, still share one budget, so size
+`FLAGLINE_SDK_RATE_LIMIT` for the busiest address. Every guess is a new token with a fresh budget,
+so this limit never throttles guesses at unknown keys.
 
 The SDK key travels in every request and can end up in proxy or application logs, so it has to be
 replaceable without an outage. `app:rotate-sdk-key {name}` issues a new key, prints it once, and

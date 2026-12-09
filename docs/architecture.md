@@ -228,7 +228,10 @@ tests/
   weaker engine (SQLite single writer) and adds the retry the stronger one needs.
 - **No Redis, no queue** - Nothing is asynchronous: publishes are synchronous transactions and
   distribution is HTTP revalidation. A 304 is one indexed SELECT; hundreds of polling SDK
-  instances cost a few queries per second. Losing the cache daemon is a feature for
+  instances cost a few queries per second. The ruleset rate limit is per SDK key and client
+  address (`FLAGLINE_SDK_RATE_LIMIT`, 120 a minute by default, so 60 instances per address at
+  the default 30 second poll); instances behind one NAT address, or behind a proxy that is not
+  in `TRUSTED_PROXIES`, share that budget. Losing the cache daemon is a feature for
   self-hosters; the ETag design is what makes it possible.
 - **Blade + one static CSS file** - Server-rendered dashboard, plain form POSTs, no Node build
   for the app; the rule builder works via round-trip forms (see `docs/design.md`).
@@ -372,7 +375,7 @@ PostgreSQL; there is no worker, and the ruleset prune is the only scheduled task
 | `DB_CONNECTION` / `DB_*` | `sqlite` (default) or `pgsql` + credentials. |
 | `SESSION_DRIVER` / `CACHE_STORE` | `database`. |
 | `FLAGLINE_RULESET_KEEP` | Published versions retained per environment (default 50). |
-| `FLAGLINE_SDK_RATE_LIMIT` | Ruleset requests per minute per SDK key (default 120). |
+| `FLAGLINE_SDK_RATE_LIMIT` | Ruleset requests per minute per SDK key and client address (default 120). SDK instances sharing an address share it. |
 | `FLAGLINE_SDK_KEY_GUESS_LIMIT` | Distinct unrecognized SDK keys one address may present per minute (default 20; 0 turns it off). |
 | `TRUSTED_PROXIES` | Reverse proxy addresses or CIDR ranges, so client addresses come from `X-Forwarded-For`. |
 

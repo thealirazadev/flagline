@@ -32,7 +32,9 @@ return [
     | SDK polling limit
     |--------------------------------------------------------------------------
     |
-    | Requests per minute per SDK key on GET /api/v1/ruleset.
+    | Requests per minute per SDK key and client address on GET /api/v1/ruleset.
+    | SDK instances that reach the server from the same address (a NAT gateway,
+    | or a reverse proxy missing from TRUSTED_PROXIES) share one budget.
     |
     */
 
