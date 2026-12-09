@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AuditLog;
 use App\Models\Environment;
 use App\Models\FlagEnvironment;
 use App\Models\Ruleset;
@@ -58,10 +59,45 @@ it('starts every existing flag off in the new environment and publishes it', fun
         ->and($document['flags']['checkout-redesign']['enabled'])->toBeFalse();
 });
 
+it('records the creation in the audit trail as a command line change, without credentials', function () {
+    $this->artisan('app:create-environment', ['name' => 'qa'])->assertExitCode(0);
+
+    $qa = Environment::where('name', 'qa')->firstOrFail();
+    $entry = AuditLog::sole();
+
+    expect($entry->action)->toBe('environment.created')
+        ->and($entry->user_id)->toBeNull()
+        ->and($entry->actor)->toBe('cli')
+        ->and($entry->environment_id)->toBe($qa->id)
+        ->and($entry->flag_id)->toBeNull()
+        ->and($entry->ruleset_version)->toBe(0)
+        ->and($entry->before)->toBeNull()
+        ->and($entry->after)->toMatchArray(['name' => 'qa', 'flags_started_off' => 0])
+        ->and(json_encode([$entry->before, $entry->after]))
+        ->not->toContain($qa->sdk_key)
+        ->not->toContain($qa->signing_secret);
+});
+
+it('stamps the creation with the version that started existing flags off', function () {
+    $this->actingAs(User::factory()->create());
+    $this->post('/flags', ['key' => 'checkout-redesign', 'name' => 'Checkout', 'type' => 'boolean']);
+    auth()->logout();
+
+    $this->artisan('app:create-environment', ['name' => 'qa'])->assertExitCode(0);
+
+    $entry = AuditLog::where('action', 'environment.created')->sole();
+
+    expect($entry->ruleset_version)->toBe(1)
+        ->and($entry->actor)->toBe('cli')
+        ->and($entry->user_id)->toBeNull()
+        ->and($entry->after['flags_started_off'])->toBe(1);
+});
+
 it('rejects an invalid or taken environment name', function (string $name) {
     $this->artisan('app:create-environment', ['name' => $name])->assertExitCode(1);
 
-    expect(Environment::count())->toBe(2);
+    expect(Environment::count())->toBe(2)
+        ->and(AuditLog::count())->toBe(0);
 })->with([
     'taken' => 'production',
     'uppercase' => 'QA',

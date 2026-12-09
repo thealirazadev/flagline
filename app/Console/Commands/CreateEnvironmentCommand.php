@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\AuditLog;
 use App\Models\Environment;
 use App\Models\Flag;
 use App\Models\FlagEnvironment;
@@ -51,12 +52,27 @@ class CreateEnvironmentCommand extends Command
                 $flags = Flag::orderBy('id')->get();
                 $flagCount = $flags->count();
 
+                // The audit row never holds the key or the secret, only the key's prefix.
+                $audit = fn (int $version) => AuditLog::record(
+                    'environment.created',
+                    null,
+                    ['name' => $environment->name, 'sdk_key_prefix' => $environment->sdkKeyPrefix(), 'flags_started_off' => $flagCount],
+                    environment: $environment,
+                    rulesetVersion: $version,
+                    actor: AuditLog::ACTOR_CLI,
+                );
+
                 if ($flagCount > 0) {
-                    $publisher->publish($environment, function () use ($flags, $environment) {
+                    $publisher->publish($environment, function (array $versions) use ($flags, $environment, $audit) {
                         foreach ($flags as $flag) {
                             FlagEnvironment::createDefault($flag, $environment);
                         }
+
+                        $audit($versions[$environment->id]);
                     });
+                } else {
+                    // Nothing is published; SDKs are served the empty version 0 document.
+                    $audit(0);
                 }
 
                 return $environment;

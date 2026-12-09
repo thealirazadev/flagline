@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AuditLog;
 use App\Models\Environment;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
@@ -98,12 +99,46 @@ it('logs requests that still use the previous key, and never the key itself', fu
     ))->once();
 });
 
+it('records the rotation in the audit trail as a command line change, without any key', function () {
+    $this->artisan('app:rotate-sdk-key', ['environment' => 'production', '--grace' => '30'])->assertExitCode(0);
+
+    $production = $this->production->fresh();
+    $entry = AuditLog::sole();
+
+    expect($entry->action)->toBe('environment.sdk_key_rotated')
+        ->and($entry->user_id)->toBeNull()
+        ->and($entry->actor)->toBe('cli')
+        ->and($entry->environment_id)->toBe($production->id)
+        ->and($entry->ruleset_version)->toBe(0)
+        ->and($entry->before)->toBe(['sdk_key_prefix' => substr($this->oldKey, 0, 9).'...', 'previous_key_expires_at' => null])
+        ->and($entry->after)->toBe([
+            'sdk_key_prefix' => $production->sdkKeyPrefix(),
+            'previous_key_expires_at' => $production->previous_sdk_key_expires_at->toIso8601String(),
+            'grace_minutes' => 30,
+        ])
+        ->and(json_encode([$entry->before, $entry->after]))
+        ->not->toContain($this->oldKey)
+        ->not->toContain($production->sdk_key);
+});
+
+it('stamps the rotation with the ruleset version being served', function () {
+    $this->actingAs(User::factory()->create());
+    $this->post('/flags', ['key' => 'checkout-redesign', 'name' => 'Checkout', 'type' => 'boolean']);
+    $this->post('/flags', ['key' => 'pricing-copy', 'name' => 'Pricing', 'type' => 'boolean']);
+    auth()->logout();
+
+    $this->artisan('app:rotate-sdk-key', ['environment' => 'production'])->assertExitCode(0);
+
+    expect(AuditLog::where('action', 'environment.sdk_key_rotated')->sole()->ruleset_version)->toBe(2);
+});
+
 it('refuses an unknown environment and a bad grace value without changing anything', function (array $arguments, string $message) {
     $this->artisan('app:rotate-sdk-key', $arguments)
         ->expectsOutputToContain($message)
         ->assertExitCode(1);
 
-    expect(rotatedKey())->toBe($this->oldKey);
+    expect(rotatedKey())->toBe($this->oldKey)
+        ->and(AuditLog::count())->toBe(0);
 })->with([
     'unknown environment' => [['environment' => 'nope'], 'There is no environment named nope.'],
     'negative grace' => [['environment' => 'production', '--grace' => '-5'], '--grace must be'],

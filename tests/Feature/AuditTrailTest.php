@@ -191,6 +191,25 @@ it('leaves the version empty on flag-level changes, which publish to every envir
         ->and(AuditLog::pluck('environment_id')->unique()->all())->toBe([null]);
 });
 
+it('shows CLI as the actor of command line changes', function () {
+    $this->artisan('app:rotate-sdk-key', ['environment' => 'production'])->assertExitCode(0);
+    $this->post('/flags', ['key' => 'checkout-redesign', 'name' => 'Checkout', 'type' => 'boolean']);
+
+    $this->get('/audit')->assertOk()
+        ->assertSeeInOrder([$this->operator->email, 'flag.created', 'CLI', 'environment.sdk_key_rotated']);
+
+    $this->get('/audit?action=environment.sdk_key_rotated')->assertOk()
+        ->assertSee('<td class="small">CLI</td>', false)
+        ->assertDontSee('<td class="mono">flag.created</td>', false);
+});
+
+it('refuses an operator audit row when nobody is signed in', function () {
+    auth()->logout();
+
+    expect(fn () => AuditLog::record('flag.created', null, ['key' => 'x']))
+        ->toThrow(LogicException::class, 'signed in');
+});
+
 it('refuses an environment-scoped audit row without its ruleset version', function () {
     $production = Environment::where('name', 'production')->firstOrFail();
 

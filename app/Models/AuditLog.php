@@ -30,10 +30,19 @@ class AuditLog extends Model
         'rule.updated',
         'rule.deleted',
         'environment.state_changed',
+        'environment.created',
+        'environment.sdk_key_rotated',
     ];
+
+    /** A signed-in operator, through the dashboard; user_id is always set. */
+    public const ACTOR_USER = 'user';
+
+    /** An artisan command, which has no signed-in operator; user_id is null. */
+    public const ACTOR_CLI = 'cli';
 
     protected $fillable = [
         'user_id',
+        'actor',
         'flag_id',
         'environment_id',
         'action',
@@ -63,10 +72,14 @@ class AuditLog extends Model
      * be matched to what SDKs were served. Flag-level changes publish a version in
      * every environment and record none.
      *
+     * Operator rows take the signed-in user. Artisan commands pass ACTOR_CLI and are
+     * recorded without a user, even if a guard happens to hold one.
+     *
      * @param  array<string, mixed>|null  $before
      * @param  array<string, mixed>|null  $after
      *
-     * @throws LogicException when an environment is given without its ruleset version
+     * @throws LogicException when an environment is given without its ruleset version,
+     *                        or an operator row is written with nobody signed in
      */
     public static function record(
         string $action,
@@ -75,13 +88,21 @@ class AuditLog extends Model
         ?Flag $flag = null,
         ?Environment $environment = null,
         ?int $rulesetVersion = null,
+        string $actor = self::ACTOR_USER,
     ): self {
         if ($environment !== null && $rulesetVersion === null) {
             throw new LogicException("The {$action} audit row for {$environment->name} needs the ruleset version it published.");
         }
 
+        $userId = $actor === self::ACTOR_USER ? Auth::id() : null;
+
+        if ($actor === self::ACTOR_USER && $userId === null) {
+            throw new LogicException("The {$action} audit row needs a signed in operator; command line changes pass ACTOR_CLI.");
+        }
+
         $entry = self::create([
-            'user_id' => Auth::id(),
+            'user_id' => $userId,
+            'actor' => $actor,
             'flag_id' => $flag?->id,
             'environment_id' => $environment?->id,
             'action' => $action,
@@ -94,11 +115,20 @@ class AuditLog extends Model
             'audit_log_id' => $entry->id,
             'action' => $action,
             'user_id' => $entry->user_id,
+            'actor' => $actor,
             'flag_id' => $entry->flag_id,
             'environment_id' => $entry->environment_id,
         ]);
 
         return $entry;
+    }
+
+    /**
+     * Who made the change, as the trail shows it: the operator's email, or CLI.
+     */
+    public function actorLabel(): string
+    {
+        return $this->user?->email ?? ($this->actor === self::ACTOR_CLI ? 'CLI' : 'unknown');
     }
 
     /**

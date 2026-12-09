@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Models\AuditLog;
 use App\Models\Environment;
+use App\Models\Ruleset;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -39,8 +41,30 @@ class RotateSdkKeyCommand extends Command
                 }
 
                 $droppedEarlierKey = $environment->previousSdkKeyIsActive();
+                $before = [
+                    'sdk_key_prefix' => $environment->sdkKeyPrefix(),
+                    'previous_key_expires_at' => $droppedEarlierKey ? $environment->previous_sdk_key_expires_at->toIso8601String() : null,
+                ];
 
-                return [$environment, $environment->rotateSdkKey($grace), $droppedEarlierKey];
+                $newKey = $environment->rotateSdkKey($grace);
+
+                // Key prefixes only; neither key is ever written to the trail. Nothing is
+                // published, so the row carries the version SDKs are being served (0 before
+                // the first publish).
+                AuditLog::record(
+                    'environment.sdk_key_rotated',
+                    $before,
+                    [
+                        'sdk_key_prefix' => $environment->sdkKeyPrefix(),
+                        'previous_key_expires_at' => $environment->previous_sdk_key_expires_at?->toIso8601String(),
+                        'grace_minutes' => $grace,
+                    ],
+                    environment: $environment,
+                    rulesetVersion: (int) Ruleset::where('environment_id', $environment->id)->max('version'),
+                    actor: AuditLog::ACTOR_CLI,
+                );
+
+                return [$environment, $newKey, $droppedEarlierKey];
             });
         } catch (Throwable $e) {
             $this->error('Could not rotate the SDK key. Check the logs for details.');

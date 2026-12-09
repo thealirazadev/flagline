@@ -113,6 +113,14 @@ grace window ends the older key immediately and the command says so. Rotation do
 ruleset version, and the signing secret is not rotated with it, because SDKs verify against a
 configured secret and would reject every new document until redeployed.
 
+Creating an environment and rotating its key used to leave no audit row: `audit_logs.user_id` was
+required and artisan commands have no signed-in operator. The column is now nullable and every row
+names its actor, `user` for the dashboard (where a row without a signed-in user is refused) and
+`cli` for commands, which the trail shows as `CLI`. Both commands write their row in the same
+transaction as the change. The rows hold key prefixes, never a key or a signing secret. A rotation
+publishes nothing, so its row carries the ruleset version being served at the time (0 before the
+first publish), as does creating an environment while no flags exist yet.
+
 ## 8. One JSON error envelope for the whole API
 
 Every error under `/api/*` is rendered as `{ "error": { "code", "message" } }` with its own status:

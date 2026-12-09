@@ -65,7 +65,7 @@
                     @foreach ($entries as $entry)
                         <tr>
                             <td class="small">{{ $entry->created_at?->toDayDateTimeString() }}</td>
-                            <td class="small">{{ $entry->user?->email ?? 'system' }}</td>
+                            <td class="small">{{ $entry->actorLabel() }}</td>
                             <td class="mono">{{ $entry->action }}</td>
                             <td class="mono">{{ $entry->flag?->key ?? '-' }}</td>
                             <td>{{ $entry->environment?->name ?? '-' }}</td>

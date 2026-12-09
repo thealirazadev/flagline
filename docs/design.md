@@ -30,7 +30,8 @@ form-heavy screen, works entirely through round-trip form posts.
 - **Environments** (`/environments`) - read-only table: name, SDK key and signing secret each
   behind a no-JS `<details>` disclosure, created date, latest ruleset version.
 - **Audit trail** (`/audit`) - filter row (flag, environment, action) over a paginated table:
-  timestamp, actor, action, flag, environment, published version, and an expandable
+  timestamp, actor (the operator's email, or `CLI` for artisan commands), action, flag,
+  environment, published version, and an expandable
   before/after block (`<details>`, escaped JSON, monospace).
 
 ## States

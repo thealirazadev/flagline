@@ -46,8 +46,9 @@ Feature:
 - Publishing: one retry when another publisher takes the version first, no retry for a conflict
   the mutation raised, and every dashboard mutation (kill, state, flag edit, archive, rule edit,
   move, delete) still landing after a retry.
-- Environments: `app:create-environment` validation, credentials printed once, and existing
-  flags starting off and published in the new environment.
+- Environments: `app:create-environment` validation, credentials printed once, existing
+  flags starting off and published in the new environment, and the `CLI` audit rows for creation
+  and key rotation (no credentials in them, none for a refused command, `CLI` in the trail).
 - Retention: `app:prune-rulesets` keeps the newest versions and still serves the latest, and
   leaves environments under the limit alone.
 - Server to SDK contract: flags configured through the dashboard are fetched from

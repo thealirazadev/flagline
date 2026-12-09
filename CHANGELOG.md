@@ -18,6 +18,11 @@
   across Node 20, 22, and 24.
 
 ### Fixed
+- `app:create-environment` and `app:rotate-sdk-key` wrote no audit row, because
+  `audit_logs.user_id` was required and artisan commands have no operator. The column is now
+  nullable, rows carry an `actor` (`user` or `cli`), both commands record
+  `environment.created` and `environment.sdk_key_rotated` (key prefixes only, never a key or
+  secret), and the trail shows `CLI` as their actor. Run `php artisan migrate` after upgrading.
 - The ruleset rate limit was keyed by the SDK key alone, so every SDK instance of an
   environment shared one 120 a minute budget and a fleet of more than 60 instances at the
   default poll was answered 429, although the docs said hundreds of instances were fine. The

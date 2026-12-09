@@ -133,7 +133,9 @@ cache adding `s-maxage` adds that many seconds to the kill bound (see the launch
 - **Idempotent distribution.** Rulesets rows are immutable after insert; body, etag, and
   signature never change for a given version, so responses are reproducible.
 - **Audit completeness.** Every mutation goes through `RulesetPublisher`, the only place this
-  transaction is opened, so no code path changes config without an audit row.
+  transaction is opened, so no code path changes config without an audit row. The two
+  environment-level commands, `app:create-environment` and `app:rotate-sdk-key`, write their
+  audit row in the same transaction as their change, with `actor` `cli` and no user.
 - **Retention.** Only the latest row is served; the last `FLAGLINE_RULESET_KEEP` per
   environment are kept for debugging, older ones pruned on a schedule. Audit rows: never.
 
@@ -340,13 +342,14 @@ Indexes: unique `(environment_id, version)`; the serve query is
 | Field | Type | Notes |
 |---|---|---|
 | id | bigint PK | |
-| user_id | bigint FK → users.id | actor |
+| user_id | bigint FK → users.id, nullable | the operator; null for command line changes |
+| actor | string(20), default `user` | `user` (dashboard, user_id set) or `cli` (artisan command, user_id null); the trail shows `CLI` |
 | flag_id | bigint FK → flags.id, nullable | indexed; null for environment-level actions |
 | environment_id | bigint FK → environments.id, nullable | indexed |
-| action | string(50) | dotted key: `flag.created`, `flag.updated`, `flag.archived`, `flag.killed`, `flag.restored`, `rule.created`, `rule.updated`, `rule.deleted`, `environment.state_changed` |
+| action | string(50) | dotted key: `flag.created`, `flag.updated`, `flag.archived`, `flag.killed`, `flag.restored`, `rule.created`, `rule.updated`, `rule.deleted`, `environment.state_changed`, `environment.created`, `environment.sdk_key_rotated` |
 | before | json (text), nullable | snapshot before the change; null on create |
 | after | json (text), nullable | snapshot after; null on archive |
-| ruleset_version | unsigned int, nullable | the version this change published in `environment_id`; null for flag-level changes, which publish a new version in every environment |
+| ruleset_version | unsigned int, nullable | the version this change published in `environment_id`; null for flag-level changes, which publish a new version in every environment. A change that publishes nothing (a key rotation, or a new environment with no flags yet) records the version being served, 0 for the empty document |
 | created_at | datetime | immutable rows; no updated_at |
 
 Framework tables: `sessions`, `cache` (database drivers; no queue tables, nothing is queued).
