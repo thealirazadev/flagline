@@ -97,10 +97,11 @@ by a SHA-256 of the presented token alone. That still put every SDK instance of 
 one bucket, because they all present the same key: at the default 30 second poll, the 61st
 instance pushed the whole fleet into 429s, while these docs said hundreds of instances were fine.
 The bucket is now the token digest plus `$request->ip()`, so each instance host gets its own 120 a
-minute (60 instances per address at the default poll). Instances that share an address, behind a
-NAT gateway or a reverse proxy missing from `TRUSTED_PROXIES`, still share one budget, so size
-`FLAGLINE_SDK_RATE_LIMIT` for the busiest address. Every guess is a new token with a fresh budget,
-so this limit never throttles guesses at unknown keys.
+minute (40 instances per address at the default poll: the limit counts a fixed minute from the
+first request, and a 30 second poll jittered by 10 percent can land 3 requests in it). Instances
+that share an address, behind a NAT gateway or a reverse proxy missing from `TRUSTED_PROXIES`,
+still share one budget, so size `FLAGLINE_SDK_RATE_LIMIT` for the busiest address. Every guess is
+a new token with a fresh budget, so this limit never throttles guesses at unknown keys.
 
 The SDK key travels in every request and can end up in proxy or application logs, so it has to be
 replaceable without an outage. `app:rotate-sdk-key {name}` issues a new key, prints it once, and
