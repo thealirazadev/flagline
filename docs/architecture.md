@@ -231,10 +231,10 @@ tests/
 - **No Redis, no queue** - Nothing is asynchronous: publishes are synchronous transactions and
   distribution is HTTP revalidation. A 304 is one indexed SELECT; hundreds of polling SDK
   instances cost a few queries per second. The ruleset rate limit is per SDK key and client
-  address (`FLAGLINE_SDK_RATE_LIMIT`, 120 a minute by default, so 60 instances per address at
-  the default 30 second poll); instances behind one NAT address, or behind a proxy that is not
-  in `TRUSTED_PROXIES`, share that budget. Losing the cache daemon is a feature for
-  self-hosters; the ETag design is what makes it possible.
+  address (`FLAGLINE_SDK_RATE_LIMIT`, 120 a minute by default, so 40 instances per address at
+  the default 30 second poll, whose 10 percent jitter can fit 3 polls in one minute); instances
+  behind one NAT address, or behind a proxy that is not in `TRUSTED_PROXIES`, share that budget.
+  Losing the cache daemon is a feature for self-hosters; the ETag design is what makes it possible.
 - **Blade + one static CSS file** - Server-rendered dashboard, plain form POSTs, no Node build
   for the app; the rule builder works via round-trip forms (see `docs/design.md`).
 - **Pest on PHPUnit** (app and PHP SDK), **Vitest + tsc** (TypeScript SDK), **Laravel Pint**.
