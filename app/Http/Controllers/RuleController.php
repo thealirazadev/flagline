@@ -10,6 +10,7 @@ use App\Models\Flag;
 use App\Models\FlagEnvironment;
 use App\Models\Rule;
 use App\Support\RulesetPublisher;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -81,20 +82,25 @@ class RuleController extends Controller
         $before = $model->snapshot();
         $shrinks = $input::shrinksRollout($model->serve_variant_id, $model->serve_rollout, $rollout);
 
-        $saved = $this->publish($environment, $flag, function (array $versions) use ($input, $model, $variantId, $rollout, $before, $flag, $environment): Rule {
-            $model->refresh()->update([
-                'description' => $input->validated('description'),
-                'serve_variant_id' => $variantId,
-                'serve_rollout' => $rollout,
-            ]);
-            $model->claimLockVersion($input->lockVersion(), 'rule');
-            $model->clauses()->delete();
-            $model->clauses()->createMany($input->clauseRows());
+        try {
+            $saved = $this->publish($environment, $flag, function (array $versions) use ($input, $model, $variantId, $rollout, $before, $flag, $environment): Rule {
+                $model->refresh()->update([
+                    'description' => $input->validated('description'),
+                    'serve_variant_id' => $variantId,
+                    'serve_rollout' => $rollout,
+                ]);
+                $model->claimLockVersion($input->lockVersion(), 'rule');
+                $model->clauses()->delete();
+                $model->clauses()->createMany($input->clauseRows());
 
-            AuditLog::record('rule.updated', $before, $model->load('clauses')->snapshot(), $flag, $environment, $versions[$environment->id]);
+                AuditLog::record('rule.updated', $before, $model->load('clauses')->snapshot(), $flag, $environment, $versions[$environment->id]);
 
-            return $model;
-        });
+                return $model;
+            });
+        } catch (ModelNotFoundException) {
+            // refresh() found the rule deleted since it was loaded.
+            return back()->withInput()->with('error', self::GONE);
+        }
 
         if ($saved === null) {
             return back()->withInput()->with('error', 'Could not save the rule. Please try again.');
@@ -126,17 +132,21 @@ class RuleController extends Controller
         }
 
         $before = $model->snapshot();
-        $saved = $this->publish($environment, $flag, function (array $versions) use ($model, $neighbour, $before, $flag, $environment): Rule {
-            // Park one row outside the range so the unique (env, priority) index never collides.
-            [$from, $to] = [$model->refresh()->priority, $neighbour->refresh()->priority];
-            $model->update(['priority' => Rule::where('flag_environment_id', $model->flag_environment_id)->max('priority') + 1]);
-            $neighbour->update(['priority' => $from]);
-            $model->update(['priority' => $to]);
+        try {
+            $saved = $this->publish($environment, $flag, function (array $versions) use ($model, $neighbour, $before, $flag, $environment): Rule {
+                // Park one row outside the range so the unique (env, priority) index never collides.
+                [$from, $to] = [$model->refresh()->priority, $neighbour->refresh()->priority];
+                $model->update(['priority' => Rule::where('flag_environment_id', $model->flag_environment_id)->max('priority') + 1]);
+                $neighbour->update(['priority' => $from]);
+                $model->update(['priority' => $to]);
 
-            AuditLog::record('rule.updated', $before, $model->snapshot(), $flag, $environment, $versions[$environment->id]);
+                AuditLog::record('rule.updated', $before, $model->snapshot(), $flag, $environment, $versions[$environment->id]);
 
-            return $model;
-        });
+                return $model;
+            });
+        } catch (ModelNotFoundException) {
+            return back()->with('error', self::GONE);
+        }
 
         return $saved === null
             ? back()->with('error', 'Could not move the rule. Please try again.')
@@ -157,21 +167,32 @@ class RuleController extends Controller
 
         $before = $model->snapshot();
 
-        $deleted = $this->publish($environment, $flag, function (array $versions) use ($model, $before, $flag, $environment): bool {
-            // A query delete, not $model->delete(): after a rolled back attempt the model
-            // already reads as deleted and Eloquent would skip the DELETE.
-            Rule::whereKey($model->id)->delete();
-            // Close the gap one row at a time, lowest first, so the unique index never collides.
-            Rule::where('flag_environment_id', $model->flag_environment_id)
-                ->where('priority', '>', $model->priority)
-                ->orderBy('priority')
-                ->get()
-                ->each(fn (Rule $rest) => $rest->update(['priority' => $rest->priority - 1]));
+        try {
+            $deleted = $this->publish($environment, $flag, function (array $versions) use ($model, $before, $flag, $environment): bool {
+                // The priority as it stands now, not as loaded: a delete that committed since
+                // has moved this rule up, and closing the gap from the old place left one.
+                $priority = Rule::whereKey($model->id)->lockForUpdate()->value('priority');
+                if ($priority === null) {
+                    throw (new ModelNotFoundException)->setModel(Rule::class, [$model->id]);
+                }
 
-            AuditLog::record('rule.deleted', $before, null, $flag, $environment, $versions[$environment->id]);
+                // A query delete, not $model->delete(): after a rolled back attempt the model
+                // already reads as deleted and Eloquent would skip the DELETE.
+                Rule::whereKey($model->id)->delete();
+                // Close the gap one row at a time, lowest first, so the unique index never collides.
+                Rule::where('flag_environment_id', $model->flag_environment_id)
+                    ->where('priority', '>', $priority)
+                    ->orderBy('priority')
+                    ->get()
+                    ->each(fn (Rule $rest) => $rest->update(['priority' => $rest->priority - 1]));
 
-            return true;
-        });
+                AuditLog::record('rule.deleted', $before, null, $flag, $environment, $versions[$environment->id]);
+
+                return true;
+            });
+        } catch (ModelNotFoundException) {
+            return back()->with('error', self::GONE);
+        }
 
         return $deleted === null
             ? back()->with('error', 'Could not delete the rule. Please try again.')
@@ -203,7 +224,7 @@ class RuleController extends Controller
     {
         try {
             $result = $this->publisher->publish($environment, $mutation);
-        } catch (StaleEditException $e) {
+        } catch (StaleEditException|ModelNotFoundException $e) {
             throw $e;
         } catch (Throwable $e) {
             report($e);

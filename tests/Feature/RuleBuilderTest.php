@@ -7,6 +7,7 @@ use App\Models\Rule;
 use App\Models\Ruleset;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->seed(DatabaseSeeder::class);
@@ -88,6 +89,65 @@ it('resequences priorities with no gap after a delete', function () {
     expect(priorities())->toBe([0 => 'b', 1 => 'c'])
         ->and(version())->toBe($before + 1)
         ->and(AuditLog::where('action', 'rule.deleted')->count())->toBe(1);
+});
+
+it('closes the gap from the rule\'s current priority when another delete lands first', function () {
+    foreach (['a', 'b', 'c'] as $name) {
+        $this->post($this->url, rule(['description' => $name]));
+    }
+    [$a, $b, $c] = Rule::orderBy('priority')->pluck('id')->all();
+
+    // Another operator deletes "a" right after this request has loaded "b".
+    $raced = false;
+    Rule::retrieved(function (Rule $rule) use (&$raced, $a, $b, $c): void {
+        if ($raced || $rule->id !== $b) {
+            return;
+        }
+        $raced = true;
+        DB::table('rules')->where('id', $a)->delete();
+        DB::table('rules')->where('id', $b)->update(['priority' => 0]);
+        DB::table('rules')->where('id', $c)->update(['priority' => 1]);
+    });
+
+    $this->delete("/rules/{$b}")->assertSessionHas('status', 'Rule deleted.');
+
+    expect($raced)->toBeTrue()
+        ->and(priorities())->toBe([0 => 'c']);
+});
+
+it('reports a rule another tab deleted after this request loaded it as gone', function () {
+    $this->post($this->url, rule());
+    $id = Rule::value('id');
+    $before = version();
+
+    Rule::retrieved(function (Rule $rule) use ($id): void {
+        DB::table('rules')->where('id', $id)->delete();
+    });
+
+    $this->from('/flags/checkout-redesign/edit')->delete("/rules/{$id}")
+        ->assertSessionHas('error', 'That rule no longer exists; it may have been deleted in another tab.');
+
+    expect(version())->toBe($before)
+        ->and(AuditLog::where('action', 'rule.deleted')->count())->toBe(0);
+});
+
+it('reports a rule deleted while this request was saving it as gone', function () {
+    $this->post($this->url, rule());
+    $id = Rule::value('id');
+
+    // The controller and the form request each load the rule; the other tab's delete
+    // lands after both, just before the save.
+    $loads = 0;
+    Rule::retrieved(function (Rule $rule) use ($id, &$loads): void {
+        if (++$loads === 2) {
+            DB::table('rules')->where('id', $id)->delete();
+        }
+    });
+
+    $this->from('/flags/checkout-redesign/edit')->put("/rules/{$id}", rule(['description' => 'renamed']))
+        ->assertSessionHas('error', 'That rule no longer exists; it may have been deleted in another tab.');
+
+    expect(Rule::count())->toBe(0);
 });
 
 it('fails gracefully when a rule is deleted twice from a stale tab', function () {
