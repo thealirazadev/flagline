@@ -78,6 +78,28 @@ it('reorders rules, swaps them in the document, and bumps the version once per s
         ->and(document()['rules'][0]['clauses'][0]['attribute'])->toBe('country');
 });
 
+it('moves a rule one step from its current place when another move lands first', function () {
+    foreach (['a', 'b', 'c'] as $name) {
+        $this->post($this->url, rule(['description' => $name]));
+    }
+    [, $b, $c] = Rule::orderBy('priority')->pluck('id')->all();
+
+    // Right after this request has loaded "c" and its neighbour "b", another
+    // operator moves "b" down, so "c" is now directly below "a".
+    $loads = 0;
+    Rule::retrieved(function (Rule $rule) use (&$loads, $b, $c): void {
+        if (++$loads === 2) {
+            DB::table('rules')->where('id', $b)->update(['priority' => 99]);
+            DB::table('rules')->where('id', $c)->update(['priority' => 1]);
+            DB::table('rules')->where('id', $b)->update(['priority' => 2]);
+        }
+    });
+
+    $this->post("/rules/{$c}/move", ['direction' => 'up'])->assertSessionHas('status', 'Rule moved.');
+
+    expect(priorities())->toBe([0 => 'c', 1 => 'a', 2 => 'b']);
+});
+
 it('resequences priorities with no gap after a delete', function () {
     foreach (['a', 'b', 'c'] as $name) {
         $this->post($this->url, rule(['description' => $name]));

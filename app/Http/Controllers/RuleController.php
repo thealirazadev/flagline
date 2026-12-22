@@ -133,9 +133,20 @@ class RuleController extends Controller
 
         $before = $model->snapshot();
         try {
-            $saved = $this->publish($environment, $flag, function (array $versions) use ($model, $neighbour, $before, $flag, $environment): Rule {
+            $saved = $this->publish($environment, $flag, function (array $versions) use ($model, $direction, $before, $flag, $environment): Rule {
+                // The neighbour as it stands now: a move or delete that committed since the
+                // page loaded may have changed it, and swapping with the old one could move
+                // this rule the wrong way.
+                $from = $model->refresh()->priority;
+                $neighbour = Rule::where('flag_environment_id', $model->flag_environment_id)
+                    ->where('priority', $direction === 'up' ? $from - 1 : $from + 1)
+                    ->first();
+                if ($neighbour === null) {
+                    throw new StaleEditException('rule order');
+                }
+
                 // Park one row outside the range so the unique (env, priority) index never collides.
-                [$from, $to] = [$model->refresh()->priority, $neighbour->refresh()->priority];
+                $to = $neighbour->priority;
                 $model->update(['priority' => Rule::where('flag_environment_id', $model->flag_environment_id)->max('priority') + 1]);
                 $neighbour->update(['priority' => $from]);
                 $model->update(['priority' => $to]);
