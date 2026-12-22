@@ -32,6 +32,10 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      # Without a .env every test reports a warning from the missing file, which hides real ones.
+      - name: Prepare environment
+        run: cp .env.example .env
+
       - name: Code style
         run: vendor/bin/pint --test
 
