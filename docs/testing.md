@@ -105,6 +105,11 @@ php artisan app:create-user you@example.com
 2. `vendor/bin/pint --test`
 3. `vendor/bin/pest --coverage --min=85` (fails below 85 percent coverage of `app/`)
 
+A second job runs the same suite on PHP 8.3 against PostgreSQL 16, the supported alternative
+engine and the one the publish retry is for. The job's `DB_*` variables take precedence over
+`phpunit.xml`; set `DB_CONNECTION=pgsql` and the other `DB_*` variables in the environment to do
+the same locally against a throwaway database.
+
 `.github/workflows/sdk-php.yml` runs the PHP SDK suite on PHP 8.2 to 8.4 when `sdks/php` or
 `sdks/test-vectors` change. Root Pint also covers `sdks/php`.
 

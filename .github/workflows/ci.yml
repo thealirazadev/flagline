@@ -41,3 +41,48 @@ jobs:
 
       - name: Tests
         run: vendor/bin/pest --coverage --min=85
+
+  # PostgreSQL is the supported alternative to SQLite (docs/architecture.md), and the
+  # publish retry exists for it, so the suite runs there too.
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: flagline_test
+          POSTGRES_USER: flagline
+          POSTGRES_PASSWORD: secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U flagline"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: flagline_test
+      DB_USERNAME: flagline
+      DB_PASSWORD: secret
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: "8.3"
+          extensions: pdo_pgsql
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare environment
+        run: cp .env.example .env
+
+      # The job's DB_* variables take precedence over phpunit.xml's SQLite defaults.
+      - name: Tests
+        run: vendor/bin/pest
