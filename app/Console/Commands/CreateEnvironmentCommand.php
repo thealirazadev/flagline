@@ -23,7 +23,7 @@ class CreateEnvironmentCommand extends Command
     {
         $validator = Validator::make(
             ['name' => $this->argument('name')],
-            ['name' => ['required', 'string', 'max:50', 'regex:/^[a-z0-9][a-z0-9_-]*$/', 'unique:environments,name']]
+            ['name' => ['required', 'string', 'max:50', 'regex:/^[a-z0-9][a-z0-9_-]*$/D', 'unique:environments,name']]
         );
 
         if ($validator->fails()) {

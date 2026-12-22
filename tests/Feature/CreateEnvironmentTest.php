@@ -103,4 +103,5 @@ it('rejects an invalid or taken environment name', function (string $name) {
     'uppercase' => 'QA',
     'leading dash' => '-qa',
     'too long' => str_repeat('q', 51),
+    'trailing newline' => "qa\n",
 ]);

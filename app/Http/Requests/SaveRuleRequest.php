@@ -55,7 +55,7 @@ class SaveRuleRequest extends FormRequest
         return [
             'description' => ['nullable', 'string', 'max:255'],
             'clauses' => ['required', 'array', 'min:1', 'max:'.self::MAX_CLAUSES],
-            'clauses.*.attribute' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_.-]+$/'],
+            'clauses.*.attribute' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9_.-]+$/D'],
             'clauses.*.operator' => ['required', ValidationRule::in(RuleClause::OPERATORS)],
             'clauses.*.values' => ['required', 'array', 'min:1', 'max:'.self::MAX_VALUES],
             'clauses.*.values.*' => ['string', 'max:255'],

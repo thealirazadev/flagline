@@ -24,7 +24,7 @@ class Flag extends Model
      * Flag keys are referenced by SDKs and by the ruleset document, so the key
      * and the type are set at creation and never mass-updated afterwards.
      */
-    public const KEY_PATTERN = '/^[a-z0-9][a-z0-9_-]{0,99}$/';
+    public const KEY_PATTERN = '/^[a-z0-9][a-z0-9_-]{0,99}$/D';
 
     protected $fillable = [
         'key',
