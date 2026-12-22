@@ -31,7 +31,9 @@ class FlagController extends Controller
             ->when($archived, fn ($query) => $query->whereNotNull('archived_at'))
             ->when($request->filled('q'), function ($query) use ($request) {
                 $term = '%'.$request->string('q')->toString().'%';
-                $query->where(fn ($inner) => $inner->where('key', 'like', $term)->orWhere('name', 'like', $term));
+                // whereLike is case insensitive on every engine (ILIKE on PostgreSQL, whose
+                // plain LIKE is case sensitive where SQLite's is not).
+                $query->where(fn ($inner) => $inner->whereLike('key', $term)->orWhereLike('name', $term));
             })
             ->when($request->filled('type'), fn ($query) => $query->where('type', $request->string('type')->toString()))
             ->with(['flagEnvironments' => fn ($query) => $query->where('environment_id', $environment->id)])

@@ -163,6 +163,14 @@ it('filters the index by search term and type', function () {
         ->toBe([]);
 });
 
+it('matches the search term in any letter case on every database', function () {
+    $this->post('/flags', ['key' => 'cr-2026', 'name' => 'Checkout Redesign', 'type' => 'boolean']);
+
+    // PostgreSQL's LIKE is case sensitive where SQLite's is not.
+    expect($this->get('/flags?q=checkout')->viewData('flags')->pluck('key')->all())->toBe(['cr-2026'])
+        ->and($this->get('/flags?q=CR-2026')->viewData('flags')->pluck('key')->all())->toBe(['cr-2026']);
+});
+
 it('renders the edit screen for each environment', function () {
     $this->post('/flags', ['key' => 'checkout-redesign', 'name' => 'Checkout', 'type' => 'boolean']);
 
