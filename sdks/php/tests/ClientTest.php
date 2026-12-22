@@ -189,6 +189,29 @@ describe('cache_path', function () {
         expect($this->transport->requests)->toHaveCount(2);
     });
 
+    it('backs off for one interval after a failed revalidation instead of retrying per request', function () {
+        $this->transport->queue = [signedResponse(document(4, ['f' => booleanFlag()]), '"4-cccc"'), new TransportException('down')];
+        ($this->client)(['cache_path' => $this->path])->start();
+
+        $this->now += 31;
+        ($this->client)(['cache_path' => $this->path])->start();
+
+        $this->now += 1;
+        $third = ($this->client)(['cache_path' => $this->path]);
+        $third->start();
+
+        expect($this->transport->requests)->toHaveCount(2)
+            ->and($this->errors)->toBe([ErrorReason::NETWORK])
+            ->and($third->version())->toBe(4)
+            ->and($third->boolVariation('f', ['key' => 'u'], false))->toBeTrue();
+
+        // One interval later the next process tries the server again.
+        $this->transport->queue = [new Response(304, [], '')];
+        $this->now += 34;
+        ($this->client)(['cache_path' => $this->path])->start();
+        expect($this->transport->requests)->toHaveCount(3);
+    });
+
     it('re-verifies the cache file and ignores a tampered one', function () {
         $this->transport->queue = [signedResponse(document(4, ['f' => booleanFlag()])), signedResponse(document(5, ['f' => booleanFlag()]))];
         ($this->client)(['cache_path' => $this->path])->start();

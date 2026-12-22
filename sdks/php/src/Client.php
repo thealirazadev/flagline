@@ -193,8 +193,12 @@ final class Client
         $now = $this->now();
         $this->nextPollAt = $now + $this->interval();
 
+        // A failed revalidation rewrites the age of the document already held, too, so the
+        // next requests wait one interval before trying again, as poll() does. Otherwise
+        // every request of an FPM pool would retry while the server is down, and each would
+        // wait out the full timeout.
         $snapshot = $this->fetcher->snapshot();
-        if ($succeeded && $snapshot !== null) {
+        if ($snapshot !== null) {
             $this->cache?->write($snapshot, $now);
         }
     }

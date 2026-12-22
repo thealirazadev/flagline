@@ -52,6 +52,9 @@ makes one conditional request (`If-None-Match`, so usually a 304).
 **PHP-FPM and other request-scoped code**: set `cache_path` to a file in a directory the PHP
 user can write. `start()` then reuses the cached document while it is younger than
 `poll_seconds` (no request at all), and otherwise revalidates it with one conditional request.
+A failed revalidation resets that age as well, so while the server is unreachable the pool
+retries once per interval rather than on every request, each of which would wait out
+`timeout_seconds`.
 The file is written atomically and re-verified against the signing secret on every read, so a
 tampered or foreign file is rejected (reported as `signature_mismatch`) rather than trusted.
 Use one file per environment.
